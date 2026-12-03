@@ -13,6 +13,8 @@
   contract. Read only the relevant guides below; use `nexia docs search "topic"`
   and `nexia docs read <document-id>` or the linked website when needed.
 
+For table bulk actions on a compatible host, pass an icon, a localized tooltip key, and a handler in `ResourceTable.bulkActions`. See the [Resource table example](https://developers.nexia.to/examples/resource-table).
+
 ## Choose guidance for the task
 
 | Task | Read before implementation |
