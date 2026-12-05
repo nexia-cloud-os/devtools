@@ -5,7 +5,7 @@
     "license": "proprietary",
     "require": {
         "php": "^8.5.12",
-        "nexia-cloud-os/sdk-laravel": "^0.12.4"
+        "nexia-cloud-os/sdk-laravel": "^0.12.4 || ^0.13.0"
     },
     "require-dev": {
         "pestphp/pest": "^4.4"

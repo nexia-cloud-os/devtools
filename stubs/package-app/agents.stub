@@ -31,7 +31,7 @@ For table bulk actions on a compatible host, pass an icon, a localized tooltip k
 For frontend work, prefer existing public `@nexia/sdk/host` components and
 patterns whenever they meet the need. Use their supported props and slots;
 scope custom styles to App-owned markup instead of overriding host internals.
-With React SDK 0.10.4 and its matching host, pass the resolved `contentState`
+With React SDK 0.11.0 and its matching host, pass the resolved `contentState`
 for page, section, table, and widget reads using the existing authorization
 decision and read result. Set table refresh through `refresh` and error retry
 through the error state.

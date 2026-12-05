@@ -263,11 +263,6 @@ class MakePackageResource extends Command
             return self::FAILURE;
         }
 
-        // Existing custom adapters remain owned by the App, including under --force.
-        $replacements['{{ inspectorModule }}'] = is_file("{$packageDir}/resources/js/resources/{$resourcePluralKebab}/inspector/{$resourceName}Inspector.tsx")
-            ? "./inspector/{$resourceName}Inspector"
-            : "./surface/{$resourceName}RecordSurface";
-
         $files = [
             "{$stubDir}/model.stub" => "{$packageDir}/src/Models/{$resourceName}.php",
             "{$stubDir}/resource-module.stub" => $moduleTarget,
@@ -322,11 +317,16 @@ class MakePackageResource extends Command
             $this->error($error->getMessage());
             return self::FAILURE;
         }
+        if (! is_readable("{$packageDir}/resources/js/index.ts")) {
+            $this->error('App frontend entry resources/js/index.ts is missing or unreadable. Restore it before generating resources.');
+
+            return self::FAILURE;
+        }
+
         $steps = [
             fn (bool $check) => $this->processGeneratedFiles($files, $replacements, $check, $force),
             fn (bool $check) => ! $this->option('with-filament') || $this->syncPackageManifest($packageDir, $packageNamespace, $manifestClassName, $resourceName, $resourcePluralStudly, $check),
             fn (bool $check) => $this->syncPackageRoutes($packageDir, $packageNamespace, $appKey, $resourceName, $resourceLower, $resourcePluralKebab, $recordOwner, $check),
-            fn (bool $check) => $this->syncFrontendRegistration($packageDir, $check),
             fn (bool $check) => $this->syncPackagePermissionTranslations($packageDir, $resourceName, $replacements, $localeReplacements, $check, $force),
             fn (bool $check) => $this->syncPackageLocales($packageDir, $resourceName, $replacements, $localeReplacements, $check, $force),
         ];
@@ -512,47 +512,6 @@ class MakePackageResource extends Command
             $dryRun,
             "{$resourceName} routes",
         );
-    }
-
-    private function syncFrontendRegistration(string $packageDir, bool $dryRun): bool
-    {
-        // Custom entry points are valid too. No marker is edited or required here.
-        if (! is_file("{$packageDir}/resources/js/index.ts")) {
-            $this->error('App frontend entry resources/js/index.ts is missing. Restore it before generating resources.');
-
-            return false;
-        }
-
-        $path = "{$packageDir}/resources/js/index.ts";
-        $source = file_get_contents($path);
-        if ($source === false) {
-            $this->error('Could not read App frontend entry; no registration update was made.');
-
-            return false;
-        }
-        // Upgrade only exact generated registrations; custom entries remain App-owned.
-        $previous = "autoRegisterPackageResourceInspectors(\n    import.meta.glob('./resources/*/inspector/register-*-inspector.ts', { eager: true }),\n);";
-        $eager = "autoRegisterPackageResourceInspectors(\n    import.meta.glob('./resources/*/inspector/register-*-inspector.ts', { eager: true }),\n    import.meta.glob('./resources/*/*-resource-contract.ts', { eager: true }),\n);";
-        $current = "const resourceContractModules = import.meta.glob('./resources/*/*-resource-contract.ts', { eager: true });\n\nautoRegisterPackageResourceInspectors(\n    import.meta.glob('./resources/*/inspector/register-*-inspector.ts', { eager: true }),\n    resourceContractModules,\n);";
-        $lazyContracts = "resourceContracts: import.meta.glob('./resources/*/*-resource-contract.ts')";
-        $sharedContracts = "resourceContracts: Object.fromEntries(\n        Object.entries(resourceContractModules).map(([path, module]) => [path, async () => module]),\n    )";
-        if (str_contains($source, $current)) {
-            return true;
-        }
-        if ((str_contains($source, $previous) || str_contains($source, $eager))
-            && ! str_contains($source, 'resourceContractModules')) {
-            $this->line('  Update generated registration to share resource contracts.');
-            $updated = str_replace([$previous, $eager, $lazyContracts], [$current, $current, $sharedContracts], $source);
-            if (! $dryRun && file_put_contents($path, $updated) === false) {
-                $this->error('Could not update App Inspector registration.');
-
-                return false;
-            }
-        } elseif ($dryRun) {
-            $this->warn('Custom frontend entry: register the generated resourceInspector declaration through autoRegisterPackageResourceInspectors or your existing registration code. The entry was preserved.');
-        }
-
-        return true;
     }
 
     /**

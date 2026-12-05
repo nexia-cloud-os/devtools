@@ -22,7 +22,7 @@ existing manifest and keeps its namespace and table prefix.
 `--dry-run` writes nothing. App generation refuses an existing destination.
 Resource generation preserves existing files unless `--force` is explicit.
 Existing migration files are always preserved, including with `--force`; create a new migration for schema changes.
-Resource generation checks planned files, manifest/route insertion points and translation catalogs before writing source. A frontend entry is required, but the old inspector marker is not. These checks prevent deterministic registration/catalog failures from leaving partial output; they are not a filesystem transaction or a concurrent-editor lock.
+Resource generation checks planned files, manifest/route insertion points and translation catalogs before writing source. The App must have a readable frontend entry. These checks prevent deterministic registration/catalog failures from leaving partial output; they are not a filesystem transaction or a concurrent-editor lock.
 
 Review generated domain behavior and migrations before applying them.
 
@@ -51,13 +51,13 @@ For a local install without changing global tools, use
 `npm exec --yes --package=npm@11.6.2 -- npm install`. Generated Docker images include npm 11.6.2.
 `dist/frontend` contains ES modules, lazy chunks and a Vite manifest; SDK/React
 peers are supplied by the host. The build is separate from source validation.
-Generated packages require React SDK `^0.10.4` and Laravel SDK `^0.12.4`.
+Generated packages require React SDK `^0.11.0` and Laravel SDK `^0.12.4 || ^0.13.0`.
 The shared `nexiaAppConfig(import.meta.url)` build uses the React SDK to
 preload lazy surfaces and their dependencies in parallel. Keep its relative asset
 URLs, external host peers and `nexia-host.json` contract when extending Vite.
 Do not switch to library mode, which disables Vite's default dependency preloading.
 Before generating a page or resource in an existing App, update its React SDK
-peer range and build SDK to 0.10.4 or later in the 0.10 line. Generated read
+peer range and build SDK to 0.11.0 with the corresponding Core host. Generated read
 states require the corresponding Core host. Commit the resolved lock and rebuild
 the App artifacts before publication.
 Generated Docker Compose runs `nexia dev --container` and publishes the preview
@@ -86,11 +86,8 @@ Generated list pages configure ResourceTable directly; they do not add a
 pass-through ListSection. RecordSurface owns its editing form in the same file,
 with a shared resource Input type for submission. Detail/list requests and shared deletion/cache invalidation live
 in the resource queries file. RecordSurface exports the read-only RecordDetails
-and the default Inspector adapter, which mounts no page navigation or form state.
-The resource contract lazily loads that adapter through the existing registry.
-No separate Inspector, Section or per-resource registration file is generated.
-Existing App-owned Inspector files and their loader remain intact, including
-under --force; replace that loader explicitly when adopting the shared default.
+and owns the read, create and edit routes. ListSurface links readable records
+to the detail route. The App entry discovers resource contracts and surfaces.
 
 When extending a field, update the migration/model, Controller validation and
 ResourceModule request descriptor, shared Record/Input types, and RecordSurface

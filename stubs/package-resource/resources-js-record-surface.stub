@@ -1,7 +1,6 @@
 import {
     isHttpError, READ_ACCESS_DENIED, readContentState,
     type FormFieldErrors,
-    type ResourceInspectorAdapter,
     type ResourceFormSaved,
     type ResourceFormLegalEntity,
     parseLegalEntityCreateTargetSearchParams,
@@ -29,9 +28,6 @@ import {
     NxDetailRow,
     NxSectionCard,
     NxResourceFormLegalEntityField,
-    ResourceInspectorQuery,
-    InspectorResourceActions,
-    useMessage,
     useDateTimeFormatter,
     useMarkTabDirty,
     NxButton,
@@ -61,7 +57,6 @@ import {
     {{ resourceCamel }}ShowRoute,
     {{ resourceCamel }}ListRoute,
     {{ resourceCamel }}Permissions,
-    {{ resourceCamel }}ResourceActions,
 } from '#app/resources/{{ resourcePluralKebab }}/{{ resourceKebab }}-resource-contract.ts';
 
 import {
@@ -71,7 +66,7 @@ import {
     useMemo,
     useState,
 } from 'react';
-import { use{{ ResourceName }}Delete, {{ resourceCamel }}DetailQueryOptions, type {{ ResourceName }}DetailResponse } from '#app/resources/{{ resourcePluralKebab }}/{{ resourceKebab }}-queries.ts';
+import { {{ resourceCamel }}DetailQueryOptions, type {{ ResourceName }}DetailResponse } from '#app/resources/{{ resourcePluralKebab }}/{{ resourceKebab }}-queries.ts';
 
 interface {{ ResourceName }}RecordSurfaceProps {
     mode: 'read' | 'create' | 'edit';
@@ -589,7 +584,7 @@ function RecordForm({
     );
 }
 
-/** Readable values, never disabled inputs; also used by the Inspector. */
+/** Readable values, never disabled inputs;. */
 export function RecordDetails({ item }: { item: {{ ResourceName }}Record }) {
     const { t } = useTranslation();
     const { formatDateTime } = useDateTimeFormatter();
@@ -610,57 +605,3 @@ export function RecordDetails({ item }: { item: {{ ResourceName }}Record }) {
         </NxDetailRow>
     </NxSectionCard>;
 }
-
-/** Inspector uses the same read content without mounting page navigation or form state. */
-export const {{ ResourceName }}Inspector: ResourceInspectorAdapter<{{ ResourceName }}Record> = ({
-    resource,
-    stack,
-}) => {
-    const { t } = useTranslation();
-    const id = resource.id;
-    const queryClient = useQueryClient();
-    const { data: context } = useContextQuery();
-    const tenantId = context?.tenant?.id;
-    const detail = useQuery({
-        ...{{ resourceCamel }}DetailQueryOptions(tenantId ?? '', id),
-        select: (response) => response.{{ resourceLower }},
-        enabled: !!tenantId && !!id,
-    });
-    const status = isHttpError(detail.error) ? detail.error.response?.status : undefined;
-    const authorityLost = status === 401 || status === 403 || status === 404;
-    const item = authorityLost ? undefined : detail.data;
-    const { confirm } = useMessage();
-    const deleteResource = use{{ ResourceName }}Delete(tenantId ?? '');
-
-    async function handleDelete() {
-        if (!item?.actions.view || !item.actions.delete || deleteResource.isPending) return;
-
-        const ok = await confirm(t('{{ resourceKey }}.confirm_delete'), {
-            confirmLabel: t('common.actions.delete'),
-            variant: 'destructive',
-        });
-        if (!ok) return;
-
-        deleteResource.mutate(resource.id, { onSuccess: () => stack.reset() });
-    }
-
-    const actions = item?.actions.view
-        ? {{ resourceCamel }}ResourceActions(item, t, {
-              onDelete: () => void handleDelete(),
-              deleteDisabled: deleteResource.isPending,
-              testIdPrefix: '{{ resourceKebab }}-inspector',
-          })
-        : [];
-
-    return <>
-        {deleteResource.isError ? <NxEmptyView kind="error" /> : null}
-        <ResourceInspectorQuery<{{ ResourceName }}Record>
-            testId="{{ resourceKebab }}-inspector"
-            query={detail}
-            canView={(record) => record.actions.view}
-            actions={(record) => <><InspectorResourceActions actions={actions} /><NxActions resourceKey="{{ resourceKey }}" placement="inspector" currentTargets={[{ id: resource.id, label: record.name }]} legalEntityPublicId={record.legal_entity_public_id} onSuccess={() => { void detail.refetch(); void queryClient.invalidateQueries({ queryKey: ['{{ appKey }}-{{ resourcePluralKebab }}', tenantId ?? ''] }); }} /></>}
-        >
-            {(record) => <RecordDetails item={record} />}
-        </ResourceInspectorQuery>
-    </>;
-};

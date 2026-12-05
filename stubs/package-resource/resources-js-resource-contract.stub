@@ -49,7 +49,7 @@ type {{ ResourceName }}ActionTranslator = ReturnType<
     typeof useTranslation
 >['t'];
 
-/** One action contract shared by row menus and the Inspector. */
+/** Actions and their availability for this resource. */
 export function {{ resourceCamel }}ResourceActions(
     {{ resourceCamel }}: {{ ResourceName }}Record,
     t: {{ ResourceName }}ActionTranslator,
@@ -146,11 +146,3 @@ export function {{ resourceCamel }}ResourceRef(
         data: {{ resourceCamel }},
     };
 }
-
-/** Metadata loads with the App; the Inspector implementation stays lazy. */
-export const resourceInspector = {
-    type: {{ resourceCamel }}ResourceType,
-    load: () => import('{{ inspectorModule }}').then(module => ({
-        default: module.{{ ResourceName }}Inspector,
-    })),
-};

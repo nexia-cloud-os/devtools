@@ -77,7 +77,7 @@ try {
     assert(str_contains($workflow, "php-version: '8.5.12'"));
     assert(str_contains(file_get_contents($directory.'/Dockerfile'), 'FROM php:8.5.12-cli-bookworm@sha256:'));
     assert(! str_contains(file_get_contents($directory.'/Dockerfile'), 'pdo_pgsql mbstring dom'));
-    assert($composer['require']['nexia-cloud-os/sdk-laravel'] === '^0.12.4');
+    assert($composer['require']['nexia-cloud-os/sdk-laravel'] === '^0.12.4 || ^0.13.0');
     assert(str_contains(file_get_contents($directory.'/Dockerfile'), 'nexia-cloud-os/devtools:'));
     assert(! isset($composer['require']['nexia/sdk-laravel']));
     assert($composer['autoload']['psr-4'] === ['Nexia\\Apps\\Acme\\LeaveManager\\' => 'src/']);
@@ -168,39 +168,19 @@ try {
 
     $entryPath = $directory.'/resources/js/index.ts';
     $entry = file_get_contents($entryPath);
-    $contractDeclaration = "const resourceContractModules = import.meta.glob('./resources/*/*-resource-contract.ts', { eager: true });\n\n";
-    $sharedContracts = "resourceContracts: Object.fromEntries(\n        Object.entries(resourceContractModules).map(([path, module]) => [path, async () => module]),\n    )";
-    assert(str_contains($entry, $contractDeclaration));
-    assert(str_contains($entry, $sharedContracts));
-    foreach (['', "    import.meta.glob('./resources/*/*-resource-contract.ts', { eager: true }),\n"] as $legacyInspectorContracts) {
-        $legacyEntry = str_replace(
-            [$contractDeclaration, "    resourceContractModules,\n", $sharedContracts],
-            ['', $legacyInspectorContracts, "resourceContracts: import.meta.glob('./resources/*/*-resource-contract.ts')"],
-            $entry,
-        );
-        file_put_contents($entryPath, $legacyEntry);
-        $run(['make:resource', 'acme/leave', 'WorkEntry', '--label-ko=작업 항목', '--force', '--dry-run']);
-        assert(file_get_contents($entryPath) === $legacyEntry);
-        $run(['make:resource', 'acme/leave', 'WorkEntry', '--label-ko=작업 항목', '--force']);
-        assert(file_get_contents($entryPath) === $entry);
-    }
+    assert(! str_contains($entry, 'Inspector'));
+    assert(str_contains($entry, "resourceContracts: import.meta.glob('./resources/*/*-resource-contract.ts')"));
     $run(['make:resource', 'acme/leave', 'WorkEntry', '--label-ko=작업 항목', '--force']);
-    assert(file_get_contents($entryPath) === $entry); // Repeated generation is idempotent.
-    foreach (["// App-owned entry\n", "const resourceContractModules = {};\n".$legacyEntry] as $customEntry) {
-        file_put_contents($entryPath, $customEntry);
-        $run(['make:resource', 'acme/leave', 'WorkEntry', '--label-ko=작업 항목', '--force']);
-        assert(file_get_contents($entryPath) === $customEntry);
-    }
+    assert(file_get_contents($entryPath) === $entry);
+    $customEntry = "// App-owned entry\n";
+    file_put_contents($entryPath, $customEntry);
+    $run(['make:resource', 'acme/leave', 'WorkEntry', '--label-ko=작업 항목', '--force']);
+    assert(file_get_contents($entryPath) === $customEntry);
     file_put_contents($entryPath, $entry);
-    $inspector = $directory.'/resources/js/resources/work-entries/inspector/WorkEntryInspector.tsx';
-    assert(! file_exists($inspector));
-    $contract = $directory.'/resources/js/resources/work-entries/work-entry-resource-contract.ts';
-    assert(str_contains(file_get_contents($contract), "import('./surface/WorkEntryRecordSurface')"));
-    mkdir(dirname($inspector), recursive: true);
-    file_put_contents($inspector, '// Custom App-owned Inspector');
-    $run(['make:resource', 'acme/leave', 'WorkEntry', '--label-ko=작업 항목', '--force']);
-    assert(file_get_contents($inspector) === '// Custom App-owned Inspector');
-    assert(str_contains(file_get_contents($contract), "import('./inspector/WorkEntryInspector')"));
+    foreach (glob($directory.'/resources/js/resources/work-entries/{*.ts,surface/*.tsx}', GLOB_BRACE) as $file) {
+        assert(! str_contains(file_get_contents($file), 'Inspector'));
+    }
+    assert(! is_dir($directory.'/resources/js/resources/work-entries/inspector'));
     $module = file_get_contents($directory.'/src/Contribution/Resources/WorkEntryModule.php');
     require $directory.'/src/Contribution/Resources/WorkEntryModule.php';
     $mutation = WorkEntryModule::resourceModuleDefinition()->descriptor->mutation;

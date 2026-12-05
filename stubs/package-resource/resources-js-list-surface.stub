@@ -5,7 +5,6 @@ import {
     isHttpError,
     READ_ACCESS_DENIED,
     type NxContentState,
-    type ResourceRef,
     type ResourceListParams,
     type AppRoutePrefetchContext,
     type ResourceTableColumn,
@@ -15,8 +14,6 @@ import {
     ResourcePrimaryCell,
     ResourceRowActionsMenu,
     ResourceTextCell,
-    ResourceInspectorStackHost,
-    ResourceInspectorStackProvider,
     keepPreviousResourceListData,
     useResourceListParams,
     WorkSurface,
@@ -27,7 +24,6 @@ import {
     can,
     useMessage,
     useWorkSurfaceLabels,
-    useOpenResourceWorkTab,
     useRegisterListLocateAction,
     NxPageFrame,
     NxEmptyView,
@@ -206,31 +202,13 @@ export default function {{ ResourceName }}ListSurface() {
                     : {}),
             };
         },
+        openMatchDetail: true,
         onMatch: (row) => {
             if (row.actions.view) {
                 setSelectedId({{ resourceCamel }}ResourceId(row));
             }
         },
     });
-
-    const selected = useMemo(
-        () =>
-            selectedId
-                ? rows.find((row) => {{ resourceCamel }}ResourceId(row) === selectedId) ??
-                  null
-                : null,
-        [rows, selectedId],
-    );
-    const rootResource = selected?.actions.view
-        ? {{ resourceCamel }}ResourceRef(selected)
-        : null;
-    const openOrFocusResourceTab = useOpenResourceWorkTab('document');
-
-    function openResourceDetail(resource: ResourceRef) {
-        openOrFocusResourceTab(resource, {
-            route: resource.route ?? {{ resourceCamel }}ShowRoute(resource.id),
-        });
-    }
 
     async function handleDelete(row: {{ ResourceName }}Record) {
         if (!row.actions.delete) return;
@@ -257,9 +235,6 @@ export default function {{ ResourceName }}ListSurface() {
     const createHref = creatableLegalEntityPublicIds.length === 1
         ? {{ resourceCamel }}CreateRoute() + `?legal_entity_public_id=${encodeURIComponent(creatableLegalEntityPublicIds[0]!)}`
         : {{ resourceCamel }}CreateRoute();
-    const selectRow = (row: {{ ResourceName }}Record) => {
-        if (row.actions.view) setSelectedId({{ resourceCamel }}ResourceId(row));
-    };
     const columns: ResourceTableColumn<{{ ResourceName }}Record>[] = [
         // `sortable` is a visual candidate. ResourceTable intersects it with
         // the backend `meta.list_schema.sortable` catalog before activation.
@@ -267,15 +242,13 @@ export default function {{ ResourceName }}ListSurface() {
             key: 'name',
             header: t('{{ resource_key }}.name.label'),
             size: 'primary',
-            // This resource's own primary cell selects the row. Cross-resource
-            // reference cells must use ResourceLink without onActivate so they
-            // push that reference onto the Inspector stack instead.
+
+
             cell: (row) =>
                 row.actions.view ? (
                     <ResourcePrimaryCell
                         resource={ {{ resourceCamel }}ResourceRef(row) }
                         label={row.name}
-                        onActivate={() => selectRow(row)}
                         testId={`{{ resourceKebab }}-link-${{{ resourceCamel }}ResourceId(row)}`}
                     />
                 ) : (
@@ -320,14 +293,8 @@ export default function {{ ResourceName }}ListSurface() {
             }
         >
             {deleteResource.isError ? <NxEmptyView kind="error" /> : null}
-            <ResourceInspectorStackProvider
-                root={rootResource}
-                onOpenInTab={openResourceDetail}
-            >
                 <WorkSurface
                     primaryLabel={t('{{ resource_key }}.list.title')}
-                    inspectorLabel={t('{{ resource_key }}.inspector.title')}
-                    resizeLabel={t('{{ resource_key }}.inspector.resize')}
                     primary={
                         <WorkSection
                             layout="fullBleed"
@@ -351,7 +318,6 @@ export default function {{ ResourceName }}ListSurface() {
                                 }}
                                 rowTestId={(row) => `{{ resourceKebab }}-row-${{{ resourceCamel }}ResourceId(row)}`}
                                 rowSelected={(row) => selectedId === {{ resourceCamel }}ResourceId(row)}
-                                onRowClick={selectRow}
                                 sort={sort}
                                 onSortChange={setSort}
                                 schema={meta?.list_schema}
@@ -384,18 +350,7 @@ export default function {{ ResourceName }}ListSurface() {
                             />
                         </WorkSection>
                     }
-                    inspector={
-                        <ResourceInspectorStackHost
-                            emptyState={
-                                <p className="text-xs text-text-tertiary">
-                                    {t('{{ resource_key }}.inspector.empty')}
-                                </p>
-                            }
-                            onClose={() => setSelectedId(null)}
-                        />
-                    }
                 />
-            </ResourceInspectorStackProvider>
         </NxPageFrame>
     );
 }

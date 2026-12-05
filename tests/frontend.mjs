@@ -20,11 +20,12 @@ try {
         ['make:page', app, 'WorkSummary', '--label-ko=업무 요약'],
     ]) execFileSync('php', [tool, ...args, '--no-interaction'], { stdio: 'pipe' });
     const packageJson = JSON.parse(await readFile(path.join(app, 'package.json'), 'utf8'));
-    assert.equal(packageJson.peerDependencies['@nexia/sdk'], '^0.10.4');
-    assert.equal(packageJson.devDependencies['@nexia/sdk'], '^0.10.4');
+    assert.equal(packageJson.peerDependencies['@nexia/sdk'], '^0.11.0');
+    assert.equal(packageJson.devDependencies['@nexia/sdk'], '^0.11.0');
     const entrySource = await readFile(path.join(app, 'resources/js/index.ts'), 'utf8');
     assert.match(entrySource, /appKey: 'frontend-proof'/);
-    assert(entrySource.includes('resourceContracts: Object.fromEntries('));
+    assert(entrySource.includes("resourceContracts: import.meta.glob('./resources/*/*-resource-contract.ts')"));
+    assert.doesNotMatch(entrySource, /inspector/i);
     // Execute the actual generated detail component with controlled query observations.
     // This checks branch/retry behavior; browser layout remains a separate acceptance check.
     const { transformSync } = createRequire(vite)('esbuild');
@@ -160,8 +161,12 @@ try {
     assert(!generatedFiles.some(file => file.endsWith('Section.tsx')));
     assert(!generatedFiles.some(file => /register-.*-inspector\.ts$/.test(file)));
     assert(!generatedFiles.some(file => file.endsWith('Inspector.tsx')));
+    for (const file of generatedFiles.filter(file => /\.tsx?$/.test(file))) {
+        assert.doesNotMatch(await readFile(path.join(app, 'resources/js/resources', file), 'utf8'), /inspector/i, file);
+    }
     assert.equal(generatedFiles.filter(file => file.startsWith('notes/') && /\.tsx?$/.test(file)).length, 4);
-    assert((await readFile(path.join(app, 'resources/js/resources/notes/note-resource-contract.ts'), 'utf8')).includes("import('./surface/NoteRecordSurface')"));
+    const noteContract = await readFile(path.join(app, 'resources/js/resources/notes/note-resource-contract.ts'), 'utf8');
+    assert.match(noteContract, /route: noteShowRoute\(id\)/);
     const module = { exports: {} };
     new Function('require', 'module', 'exports', compiledShow)(name => {
         if (name.endsWith('note-queries.ts')) return queryModule.exports;
@@ -250,53 +255,6 @@ try {
     assert.deepEqual(navigations.at(-1), ['/notes/created-id']);
     dependencies.react.useState = originalState;
 
-    // Inspector must fetch detail even when a caller supplies embedded data.
-    const inspectorModule = { exports: {} };
-    const inspectorSource = showSource;
-    let inspectorActions;
-    host.useMessage = () => ({ confirm: async () => false });
-    host.ResourceInspectorQuery = 'query-boundary';
-    host.InspectorResourceActions = 'actions';
-    host.ResourceInspectorState = 'state';
-    let inspectedOptions;
-    const originalQuery = dependencies['@tanstack/react-query'].useQuery;
-    dependencies['@tanstack/react-query'].useQuery = options => { inspectedOptions = options; return { ...observation, data: observation.data ? options.select(observation.data) : undefined, refetch: () => {} }; };
-    new Function('require', 'module', 'exports', transformSync(inspectorSource, { loader: 'tsx', format: 'cjs', jsx: 'automatic' }).code)(name => {
-        if (name.endsWith('NoteRecordSurface.tsx')) return module.exports;
-        if (name.endsWith('note-queries.ts')) return queryModule.exports;
-        if (name.endsWith('note-resource-contract.ts')) return { noteResourceActions: (_item, _t, callbacks) => { inspectorActions = callbacks; return ['authorized-action']; } };
-        assert(name in dependencies, `Unexpected Inspector dependency: ${name}`);
-        return dependencies[name];
-    }, inspectorModule, inspectorModule.exports);
-    for (const status of [401, 403, 404]) {
-        observation = { data: retained, isError: true, error: { response: { status } } };
-        const panel = inspectorModule.exports.NoteInspector({ resource: { id: 'record', data: retained.note }, stack: {} });
-        assert.equal(inspectedOptions.enabled, true);
-        assert.deepEqual(inspectedOptions.queryKey, queryModule.exports.noteDetailQueryOptions('tenant', 'record').queryKey);
-        const boundary = panel.props.children[1];
-        assert.equal(boundary.type, 'query-boundary');
-        assert.deepEqual(boundary.props.actions(retained.note).props.children[0].props.actions, []);
-        assert.equal(boundary.props.query.error.response.status, status);
-    }
-    observation = { data: retained };
-    assert.equal(inspectorModule.exports.NoteInspector({ resource: { id: 'record' }, stack: {} }).props.children[1].props.children(retained.note).type, inspectorModule.exports.RecordDetails);
-    const removed = [];
-    const invalidated = [];
-    dependencies['@tanstack/react-query'].useQueryClient = () => ({ removeQueries: value => removed.push(value), invalidateQueries: value => invalidated.push(value) });
-    let reset = 0;
-    retained.note.actions.delete = true;
-    host.useMessage = () => ({ confirm: async () => true });
-    dependencies['@tanstack/react-query'].useMutation = options => {
-        mutationOptions = options;
-        return { isPending: false, mutate: (id, callbacks) => { options.onSuccess(undefined, id); callbacks.onSuccess(); } };
-    };
-    inspectorModule.exports.NoteInspector({ resource: { id: 'record' }, stack: { reset: () => reset++ } });
-    inspectorActions.onDelete();
-    await Promise.resolve();
-    assert.deepEqual(removed, [{ queryKey: queryModule.exports.noteDetailQueryOptions('tenant', 'record').queryKey, exact: true }]);
-    assert.equal(invalidated.length, 1);
-    assert.equal(reset, 1);
-    dependencies['@tanstack/react-query'].useQuery = originalQuery;
     host.NxDetailRow = 'detail-row';
     host.ResourceStatusBadge = 'status-badge';
     host.useDateTimeFormatter = () => ({ formatDateTime: value => value });

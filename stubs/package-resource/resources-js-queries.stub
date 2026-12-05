@@ -107,7 +107,7 @@ export function {{ resourceCamel }}ListQueryOptions(
 }
 
 
-/** Shared deletion and cache ownership for list and record Inspectors. */
+/** Shared deletion and cache ownership for list and record views. */
 export function use{{ ResourceName }}Delete(tenantId: string) {
     const queryClient = useQueryClient();
     return useMutation({
