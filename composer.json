@@ -5,7 +5,7 @@
     "license": "proprietary",
     "require": {
         "php": "^8.5.12",
-        "nexia-cloud-os/sdk-laravel": "^0.10.5"
+        "nexia-cloud-os/sdk-laravel": "^0.12.4"
     },
     "autoload": {
         "psr-4": {

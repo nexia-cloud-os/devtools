@@ -51,14 +51,15 @@ For a local install without changing global tools, use
 `npm exec --yes --package=npm@11.6.2 -- npm install`. Generated Docker images include npm 11.6.2.
 `dist/frontend` contains ES modules, lazy chunks and a Vite manifest; SDK/React
 peers are supplied by the host. The build is separate from source validation.
-The shared `nexiaAppConfig(import.meta.url)` build uses SDK 0.8.2 or later to
+Generated packages require React SDK `^0.10.4` and Laravel SDK `^0.12.4`.
+The shared `nexiaAppConfig(import.meta.url)` build uses the React SDK to
 preload lazy surfaces and their dependencies in parallel. Keep its relative asset
 URLs, external host peers and `nexia-host.json` contract when extending Vite.
 Do not switch to library mode, which disables Vite's default dependency preloading.
-Existing Apps must update their resolved build SDK and rebuild/publish; shared-image
-assembly only packages reviewed artifacts and cannot optimize old bundles.
-Keep the runtime peer minimum separate from the build tool minimum: this update
-does not require a new host API.
+Before generating a page or resource in an existing App, update its React SDK
+peer range and build SDK to 0.10.4 or later in the 0.10 line. Generated read
+states require the corresponding Core host. Commit the resolved lock and rebuild
+the App artifacts before publication.
 Generated Docker Compose runs `nexia dev --container` and publishes the preview
 only on host loopback. Set `NEXIA_PORT` to a different port for each App when
 running several Apps concurrently (default 4310). Build frontend assets before

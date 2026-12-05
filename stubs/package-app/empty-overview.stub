@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { AppRouteFrame, NxEmptyView } from "@nexia/sdk/host";
+import { AppRouteFrame } from "@nexia/sdk/host";
 
 /** Compatibility fallback for hosts or routes that display the original overview. */
 export default function {{ appPrefix }}OverviewSurface() {
@@ -10,8 +10,9 @@ export default function {{ appPrefix }}OverviewSurface() {
             appKey="{{ appKey }}"
             title={t("{{ appKey }}.overview.title")}
             subtitle={t("{{ appKey }}.overview.subtitle")}
+            contentState={{ kind: "empty", title: t("{{ appKey }}.overview.empty.description") }}
         >
-            <NxEmptyView kind="empty" title={t("{{ appKey }}.overview.empty.description")} />
+            {null}
         </AppRouteFrame>
     );
 }

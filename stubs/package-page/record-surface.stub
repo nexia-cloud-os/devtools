@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { isHttpError } from '@nexia/sdk';
+import { READ_ACCESS_DENIED, isHttpError, readContentState, type NxContentState } from '@nexia/sdk';
 import {
-    NxPageFrame, NxButton, NxLinkButton, NxEmptyView, NxLoadingBlock, NxFormSection, NxFormField,
+    NxPageFrame, NxButton, NxLinkButton, NxAlert, NxFormSection, NxFormField,
     NxTextInput, NxDetailRow, NxSectionCard, useContextQuery, useMarkTabDirty, parseMutationFormError, firstFieldError,
 } from '@nexia/sdk/host';
 import {
@@ -28,7 +28,12 @@ function Editor({ record, tenantId }: { record: {{ PageName }}Record; tenantId: 
             void cache.invalidateQueries({ queryKey: ['{{ appKey }}', 'page', '{{ pageKey }}', tenantId] });
         },
     });
-    const error = save.isError ? parseMutationFormError({ error: save.error, t, fallback: t('common.status.error'), fieldLabel: field => field === 'title' ? t('{{ appKey }}.pages.{{ pageKey }}.title') : field }) : null;
+    const error = save.isError ? parseMutationFormError({
+        error: save.error,
+        t: (key, options) => t(key, { ...options }),
+        fallback: t('common.status.error'),
+        fieldLabel: field => field === 'title' ? t('{{ appKey }}.pages.{{ pageKey }}.title') : field,
+    }) : null;
     return <NxFormSection spacing="section"
         binding={{ formKey: '{{ appKey }}.pages.{{ pageKey }}', scopeKey: JSON.stringify([tenantId, record.id]), effect: 'draft', disabled: save.isPending }}
         onSubmit={event => { event.preventDefault(); if (!save.isPending) save.mutate({ title }); }}
@@ -55,19 +60,24 @@ export default function {{ PageName }}RecordSurface({ mode = 'read' }: { mode?: 
     const query = useQuery({ ...{{ pageCamel }}RecordQueryOptions(tenantId ?? '', id ?? ''), enabled: !!tenantId && !!id });
     const status = isHttpError(query.error) ? query.error.response?.status : undefined;
     const record = query.data;
-    return <NxPageFrame currentLabel={t('{{ appKey }}.pages.{{ pageKey }}.title')}>
-        {!id ? <NxEmptyView kind="notFound" /> : !tenantId || query.isLoading ? <NxLoadingBlock shape="text" label={t('common.status.loading')} /> : query.isError && (!record || status === 401 || status === 403 || status === 404) ?
-            <NxEmptyView kind={status === 403 ? 'permission' : status === 404 ? 'notFound' : 'error'} description={status === 401 ? t('common.errors.unauthenticated') : undefined}>
-                {status !== 403 && status !== 404 ? <NxButton onClick={() => void query.refetch()}>{t('common.actions.retry')}</NxButton> : null}
-            </NxEmptyView> : !record ? <NxEmptyView kind="notFound" /> : <>
-                {query.isError ? <NxEmptyView kind="error"><NxButton onClick={() => void query.refetch()}>{t('common.actions.retry')}</NxButton></NxEmptyView> : null}
-                {mode === 'edit' ?
-                record.actions.update ? <Editor key={JSON.stringify([tenantId, id])} record={record} tenantId={tenantId!} /> : <NxEmptyView kind="permission" /> : <>
-                    <NxSectionCard title={t('{{ appKey }}.pages.{{ pageKey }}.sections.basics')} layout="rows"
-                        actions={record.actions.update ? <NxLinkButton variant="secondary" href={`${{{ pageCamel }}RecordRoute(record.id)}/edit`}>{t('common.actions.edit')}</NxLinkButton> : undefined}>
-                        <NxDetailRow label={t('{{ appKey }}.pages.{{ pageKey }}.title')}>{record.title}</NxDetailRow>
-                    </NxSectionCard>
-                </>}
-            </>}
+    const contentState: NxContentState = !id || status === 404 ? { kind: 'notFound' }
+        : !tenantId || query.isLoading ? { kind: 'loading' }
+        : query.isError && (!record || status === 401 || status === 403)
+            ? readContentState(query, { description: status === 401 ? t('common.errors.unauthenticated') : undefined })
+        : !record ? { kind: 'notFound' }
+        : mode === 'edit' && !record.actions.update ? READ_ACCESS_DENIED
+        : { kind: 'ready' };
+
+    return <NxPageFrame currentLabel={t('{{ appKey }}.pages.{{ pageKey }}.title')} contentState={contentState}>
+        {contentState.kind === 'ready' && record ? <>
+            {query.isError ? <NxAlert variant="error" actions={
+                <NxButton onClick={() => void query.refetch()}>{t('common.actions.retry')}</NxButton>
+            }>{t('common.status.error')}</NxAlert> : null}
+            {mode === 'edit' ? <Editor key={JSON.stringify([tenantId, id])} record={record} tenantId={tenantId!} /> :
+                <NxSectionCard title={t('{{ appKey }}.pages.{{ pageKey }}.sections.basics')} layout="rows"
+                    actions={record.actions.update ? <NxLinkButton variant="secondary" href={`${{{ pageCamel }}RecordRoute(record.id)}/edit`}>{t('common.actions.edit')}</NxLinkButton> : undefined}>
+                    <NxDetailRow label={t('{{ appKey }}.pages.{{ pageKey }}.title')}>{record.title}</NxDetailRow>
+                </NxSectionCard>}
+        </> : null}
     </NxPageFrame>;
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { NxContentState } from '@nexia/sdk';
 import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import messages from '../../lang/en.json';
@@ -9,10 +10,11 @@ vi.mock('react-i18next', () => ({
 }));
 // Only host framing is substituted; the App surface and its catalog stay real.
 vi.mock('@nexia/sdk/host', () => ({
-    NxEmptyView: ({ title }: { title: string }) => <p>{title}</p>,
-    AppRouteFrame: ({ appKey, title, subtitle, children }: {
-        appKey: string; title: string; subtitle: string; children: ReactNode;
-    }) => <main data-app-key={appKey}><h1>{title}</h1><p>{subtitle}</p>{children}</main>,
+    AppRouteFrame: ({ appKey, title, subtitle, children, contentState }: {
+        appKey: string; title: string; subtitle: string; children: ReactNode; contentState?: NxContentState;
+    }) => <main data-app-key={appKey}><h1>{title}</h1><p>{subtitle}</p>
+        {contentState?.kind === 'empty' ? <p>{contentState.title}</p> : children}
+    </main>,
 }));
 
 it('renders its own landing content inside the declared App frame', () => {

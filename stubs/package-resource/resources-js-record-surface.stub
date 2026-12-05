@@ -1,5 +1,5 @@
 import {
-    isHttpError,
+    isHttpError, READ_ACCESS_DENIED, readContentState,
     type FormFieldErrors,
     type ResourceInspectorAdapter,
     type ResourceFormSaved,
@@ -36,7 +36,7 @@ import {
     useMarkTabDirty,
     NxButton,
     NxEmptyView,
-    NxLoadingBlock,
+    NxAlert,
     NxPageFrame,
     NxActionButton,
     NxLinkButton,
@@ -286,7 +286,7 @@ function RecordContent({
         onError: (mutationError: unknown) => {
             const parsed = parseMutationFormError({
                 error: mutationError,
-                t,
+                t: (key, options) => t(key, { ...options }),
                 fallback: t('common.status.error'),
                 fieldLabel: (field) =>
                     t(`{{ resource_key }}.${field}.label`, {
@@ -337,51 +337,29 @@ function RecordContent({
     }
 
     if (mode !== 'create' && isLoading) {
-        return (
-            <NxPageFrame showHeader={false}
-                currentLabel={labels.breadcrumbLabel}
-            >
-                <NxLoadingBlock
-                    shape="text"
-                    label={t('common.status.loading')}
-                />
-            </NxPageFrame>
-        );
+        return <NxPageFrame showHeader={false} currentLabel={labels.breadcrumbLabel}
+            contentState={{ kind: 'loading' }}>{null}</NxPageFrame>;
     }
 
     const detailStatus = isHttpError(detailError) ? detailError.response?.status : undefined;
     const detailAuthorityLost = detailStatus === 401 || detailStatus === 403 || detailStatus === 404;
     if (mode !== 'create' && detailFailed && (!item || detailAuthorityLost)) {
-        const kind = detailStatus === 403 ? 'permission' : detailStatus === 404 ? 'notFound' : 'error';
-        return (
-            <NxPageFrame currentLabel={labels.breadcrumbLabel}>
-                <NxEmptyView kind={kind} description={detailStatus === 401 ? t('common.errors.unauthenticated') : undefined}>
-                    {kind === 'error' ? (
-                        <NxButton type="button" variant="secondary" onClick={() => void retryDetail()}>
-                            {t('common.actions.retry')}
-                        </NxButton>
-                    ) : null}
-                </NxEmptyView>
-            </NxPageFrame>
+        const contentState = detailStatus === 404 ? { kind: 'notFound' as const } : readContentState(
+            { isError: detailFailed, error: detailError, refetch: retryDetail },
+            { description: detailStatus === 401 ? t('common.errors.unauthenticated') : undefined },
         );
+        return <NxPageFrame currentLabel={labels.breadcrumbLabel} contentState={contentState}>{null}</NxPageFrame>;
     }
 
     if (mode !== 'create' && !item) {
-        return (
-            <NxPageFrame showHeader={false}
-                testId="{{ resourceKebab }}-form-not-found"
-            >
-                <NxEmptyView
-                    kind="notFound"
-                    title={t('{{ resource_key }}.detail.not_found_title')}
-                    description={t('{{ resource_key }}.detail.not_found')}
-                />
-            </NxPageFrame>
-        );
+        return <NxPageFrame showHeader={false} testId="{{ resourceKebab }}-form-not-found"
+            contentState={{ kind: 'notFound', title: t('{{ resource_key }}.detail.not_found_title'), description: t('{{ resource_key }}.detail.not_found') }}>
+            {null}
+        </NxPageFrame>;
     }
 
     if (mode === 'read') {
-        if (!item?.actions.view) return <NxPageFrame currentLabel={labels.breadcrumbLabel}><NxEmptyView kind="permission" /></NxPageFrame>;
+        if (!item?.actions.view) return <NxPageFrame currentLabel={labels.breadcrumbLabel} contentState={READ_ACCESS_DENIED}>{null}</NxPageFrame>;
         const resourceId = {{ resourceCamel }}ResourceId(item);
 
         return (
@@ -401,46 +379,21 @@ function RecordContent({
                 </>}
             >
                 {detailFailed ? (
-                    <NxEmptyView kind="error">
+                    <NxAlert variant="error" actions={
                         <NxButton type="button" variant="secondary" onClick={() => void retryDetail()}>
                             {t('common.actions.retry')}
                         </NxButton>
-                    </NxEmptyView>
+                    }>{t('common.status.error')}</NxAlert>
                 ) : null}
                 <RecordDetails item={item} />
             </NxPageFrame>
         );
     }
 
-    if (mode === 'create' && {{ legalEntityOwned }} && targetQuery.isLoading) {
-        return (
-            <NxPageFrame showHeader={false}
-                currentLabel={labels.breadcrumbLabel}
-            >
-                <NxLoadingBlock
-                    shape="text"
-                    label={t('common.status.loading')}
-                />
-            </NxPageFrame>
-        );
-    }
-
-    if (mode === 'create' && {{ legalEntityOwned }} && targetQuery.isError) {
-        return (
-            <NxPageFrame showHeader={false}
-                currentLabel={labels.breadcrumbLabel}
-            >
-                <NxEmptyView kind="error">
-                    <NxButton
-                        type="button"
-                        variant="secondary"
-                        onClick={() => void targetQuery.refetch()}
-                    >
-                        {t('common.actions.retry')}
-                    </NxButton>
-                </NxEmptyView>
-            </NxPageFrame>
-        );
+    const createQuery = {{ legalEntityOwned }} ? targetQuery : collectionQuery;
+    if (mode === 'create' && (createQuery.isLoading || createQuery.isError)) {
+        return <NxPageFrame showHeader={false} currentLabel={labels.breadcrumbLabel}
+            contentState={readContentState(createQuery)}>{null}</NxPageFrame>;
     }
 
     if (mode === 'create' && {{ legalEntityOwned }} && createTarget.invalid) {
@@ -461,34 +414,9 @@ function RecordContent({
         );
     }
 
-    if (mode === 'create' && !{{ legalEntityOwned }} && collectionQuery.isLoading) {
-        return <NxPageFrame currentLabel={labels.breadcrumbLabel}><NxLoadingBlock shape="text" label={t('common.status.loading')} /></NxPageFrame>;
-    }
-    if (mode === 'create' && !{{ legalEntityOwned }} && collectionQuery.isError) {
-        return <NxPageFrame currentLabel={labels.breadcrumbLabel}><NxEmptyView kind="error">
-            <NxButton type="button" variant="secondary" onClick={() => void collectionQuery.refetch()}>{t('common.actions.retry')}</NxButton>
-        </NxEmptyView></NxPageFrame>;
-    }
-
     if ((mode === 'create' && !canOpenCreate) || (mode === 'edit' && !canSubmit)) {
-        return (
-            <NxPageFrame showHeader={false}
-                currentLabel={labels.breadcrumbLabel}
-                testId="{{ resourceKebab }}-form-no-access"
-            >
-                <NxEmptyView kind="permission">
-                    <NxButton
-                        type="button"
-                        variant="primary"
-                        onClick={() =>
-                            window.alert(t('common.actions.access_request_pending'))
-                        }
-                    >
-                        {t('common.actions.request_access')}
-                    </NxButton>
-                </NxEmptyView>
-            </NxPageFrame>
-        );
+        return <NxPageFrame showHeader={false} currentLabel={labels.breadcrumbLabel}
+            testId="{{ resourceKebab }}-form-no-access" contentState={READ_ACCESS_DENIED}>{null}</NxPageFrame>;
     }
 
     return (
@@ -498,11 +426,11 @@ function RecordContent({
             testId="{{ resourceKebab }}-form-surface"
         >
             {mode === 'edit' && detailFailed ? (
-                <NxEmptyView kind="error">
+                <NxAlert variant="error" actions={
                     <NxButton type="button" variant="secondary" onClick={() => void retryDetail()}>
                         {t('common.actions.retry')}
                     </NxButton>
-                </NxEmptyView>
+                }>{t('common.status.error')}</NxAlert>
             ) : null}
             <RecordForm
                 key={`${tenantId}:${mode}:${id ?? 'new'}`}
@@ -718,12 +646,6 @@ export const {{ ResourceName }}Inspector: ResourceInspectorAdapter<{{ ResourceNa
 
     const actions = item?.actions.view
         ? {{ resourceCamel }}ResourceActions(item, t, {
-              onView: () => stack.openInTab(resource),
-              onEdit: () =>
-                  stack.openInTab({
-                      ...resource,
-                      route: {{ resourceCamel }}EditRoute(resource.id),
-                  }),
               onDelete: () => void handleDelete(),
               deleteDisabled: deleteResource.isPending,
               testIdPrefix: '{{ resourceKebab }}-inspector',

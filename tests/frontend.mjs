@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { READ_ACCESS_DENIED, readContentState } from '../../react/dist/index.js';
 
 const vite = process.argv[2];
 assert(vite && path.isAbsolute(vite), 'Pass an independently installed Vite 7 CLI file path.');
@@ -19,7 +20,8 @@ try {
         ['make:page', app, 'WorkSummary', '--label-ko=업무 요약'],
     ]) execFileSync('php', [tool, ...args, '--no-interaction'], { stdio: 'pipe' });
     const packageJson = JSON.parse(await readFile(path.join(app, 'package.json'), 'utf8'));
-    assert.equal(packageJson.devDependencies['@nexia/sdk'], '^0.8.2');
+    assert.equal(packageJson.peerDependencies['@nexia/sdk'], '^0.10.4');
+    assert.equal(packageJson.devDependencies['@nexia/sdk'], '^0.10.4');
     const entrySource = await readFile(path.join(app, 'resources/js/index.ts'), 'utf8');
     assert.match(entrySource, /appKey: 'frontend-proof'/);
     assert(entrySource.includes('resourceContracts: Object.fromEntries('));
@@ -27,36 +29,42 @@ try {
     // This checks branch/retry behavior; browser layout remains a separate acceptance check.
     const { transformSync } = createRequire(vite)('esbuild');
     const showSource = await readFile(path.join(app, 'resources/js/resources/notes/surface/NoteRecordSurface.tsx'), 'utf8');
+    assert.doesNotMatch(showSource, /access_request_pending/);
     const compiledShow = transformSync(showSource, { loader: 'tsx', format: 'cjs', jsx: 'automatic' }).code;
     // Execute the generated list's state derivation with cached rows and failed reads.
     for (const resource of ['Note', 'Memo']) {
         const folder = resource === 'Note' ? 'notes' : 'memos';
         const listSource = await readFile(path.join(app, `resources/js/resources/${folder}/surface/${resource}ListSurface.tsx`), 'utf8');
+        assert.doesNotMatch(listSource, /access_request_pending/);
         const stateSource = listSource.slice(listSource.indexOf('    const accessPending ='), listSource.indexOf('    const labels ='));
-        const state = new Function('input', 'isHttpError', `with (input) { ${stateSource}; return { rows, meta, canCreate, listReadable, failureStatus }; }`);
+        const runtimeStateSource = transformSync(stateSource, { loader: 'ts' }).code;
+        const state = new Function('input', 'isHttpError', 'READ_ACCESS_DENIED', `with (input) { ${runtimeStateSource}; return { rows, meta, canCreate, listReadable, failureStatus, readDenied, contentState }; }`);
         const base = {
             contextError: false, contextPending: false, contextFailure: null,
             permissionsError: false, permissionsPending: false, permissionsFailure: null,
             organizationScope: { isLoading: false, isError: false, targets: {} },
-            tenantId: 'tenant', canRead: true, canCreateFallback: true, isError: false, listFailure: null,
+            tenantId: 'tenant', canRead: true, canCreateFallback: true, isLoading: false, isError: false, listFailure: null,
             list: { data: [{ id: 'cached' }], meta: { actions: { create: true } } },
         };
         const httpError = error => Boolean(error?.response);
-        assert.equal(state(base, httpError).rows.length, 1);
+        const listState = patch => state({ ...base, ...patch }, httpError, READ_ACCESS_DENIED);
+        assert.equal(listState().rows.length, 1);
         for (const status of [401, 403, 404, 500]) {
-            const failed = state({ ...base, isError: true, listFailure: { response: { status } } }, httpError);
+            const failed = listState({ isError: true, listFailure: { response: { status } } });
             assert.equal(failed.failureStatus, status);
+            assert.equal(failed.readDenied, status === 403);
+            assert.equal(failed.contentState.kind, status === 403 ? 'denied' : 'error');
             assert.deepEqual(failed.rows, []);
             assert.equal(failed.meta, undefined);
             assert.equal(failed.canCreate, false);
             assert.equal(failed.listReadable, false);
         }
-        assert.equal(state({ ...base, canRead: false }, httpError).rows.length, 0);
-        assert.equal(state({ ...base, canRead: false }, httpError).canCreate, true);
-        assert.equal(state({ ...base, canRead: false, canCreateFallback: false }, httpError).canCreate, false);
-        assert.equal(state({ ...base, contextPending: true }, httpError).canCreate, false);
-        assert.equal(state({ ...base, contextError: true, contextFailure: { response: { status: 401 } } }, httpError).failureStatus, 401);
-        assert.equal(state(base, httpError).canCreate, true);
+        assert.equal(listState({ canRead: false }).rows.length, 0);
+        assert.equal(listState({ canRead: false }).canCreate, true);
+        assert.equal(listState({ canRead: false, canCreateFallback: false }).canCreate, false);
+        assert.equal(listState({ contextPending: true }).canCreate, false);
+        assert.equal(listState({ contextError: true, contextFailure: { response: { status: 401 } } }).failureStatus, 401);
+        assert.equal(listState().canCreate, true);
     }
     let observation;
     let mutationOptions;
@@ -64,7 +72,7 @@ try {
     const navigations = [];
     const host = {
         firstFieldError: () => undefined,
-        api: {}, serializeResourceTableSort: () => '-name', NxButton: 'button', NxEmptyView: 'empty', NxLoadingBlock: 'loading',
+        api: {}, serializeResourceTableSort: () => '-name', NxButton: 'button', NxEmptyView: 'empty', NxAlert: 'alert',
         NxPageFrame: 'frame', NxActionButton: 'action', NxLinkButton: 'link-button',
         useContextQuery: () => ({ data: { tenant: { id: 'tenant' } } }),
         useWorkSurfaceLabels: () => ({ breadcrumbLabel: 'Note', tabLabel: 'Note' }),
@@ -74,7 +82,7 @@ try {
         useOrganizationTargetsQuery: () => ({ data: { data: [] } }),
     };
     const dependencies = {
-        '@nexia/sdk': { isHttpError: error => error !== null && typeof error === 'object' && 'response' in error },
+        '@nexia/sdk': { isHttpError: error => error !== null && typeof error === 'object' && 'response' in error, READ_ACCESS_DENIED, readContentState },
         '@nexia/sdk/host': host,
         'react-router-dom': { useLocation: () => ({ state: null }), useNavigate: () => (...args) => navigations.push(args), useParams: () => ({ id: 'record' }), useSearchParams: () => [new URLSearchParams(), () => {}] },
         'react-i18next': { useTranslation: () => ({ t: key => key }) },
@@ -134,13 +142,13 @@ try {
     observation = { ...savedPageObservation, isError: true, error: { response: { status: 500 } } };
     const failedRefreshPage = pageRecordModule.exports.default({ mode: 'edit' });
     const [refreshError, retainedEditor] = failedRefreshPage.props.children.props.children;
-    assert.equal(refreshError.props.kind, 'error');
+    assert.equal(refreshError.props.variant, 'error');
     assert.equal(retainedEditor.type, editorElement.type);
     assert.equal(retainedEditor.props.record, editorElement.props.record);
     observation = { ...savedPageObservation, isError: true, error: { response: { status: 401 } } };
     const expiredPage = pageRecordModule.exports.default({ mode: 'edit' });
-    assert.equal(expiredPage.props.children.props.description, 'common.errors.unauthenticated');
-    assert.notEqual(expiredPage.props.children.type, retainedEditor.type);
+    assert.equal(expiredPage.props.contentState.description, 'common.errors.unauthenticated');
+    assert.equal(expiredPage.props.children, null);
     observation = savedPageObservation;
     const editor = editorElement.type(editorElement.props);
     editor.props.actions.props.children[0].props.onClick();
@@ -162,28 +170,29 @@ try {
         return dependencies[name];
     }, module, module.exports);
     const render = (value, mode = 'read') => { observation = value; const entry = module.exports.default({ mode }); return entry.type(entry.props); };
-    for (const [status, kind] of [[403, 'permission'], [404, 'notFound'], [500, 'error'], [401, 'error']]) {
+    for (const [status, kind] of [[403, 'denied'], [404, 'notFound'], [500, 'error'], [401, 'error']]) {
         const view = render({ isError: true, error: { response: { status } } });
-        assert.equal(view.props.children.props.kind, kind);
-        if (status === 401) assert.equal(view.props.children.props.description, 'common.errors.unauthenticated');
-        if (kind === 'error') view.props.children.props.children.props.onClick();
+        assert.equal(view.props.contentState.kind, kind);
+        assert.equal(view.props.children, null);
+        if (status === 401) assert.equal(view.props.contentState.description, 'common.errors.unauthenticated');
+        if (kind === 'error') view.props.contentState.onRetry();
     }
     assert.equal(retries, 2);
-    assert.equal(render({ isLoading: true }).props.children.type, 'loading');
-    assert.equal(render({}).props.children.props.kind, 'notFound');
-    assert.equal(render({ data: { note: { actions: { view: false } } } }).props.children.props.kind, 'permission');
+    assert.equal(render({ isLoading: true }).props.contentState.kind, 'loading');
+    assert.equal(render({}).props.contentState.kind, 'notFound');
+    assert.equal(render({ data: { note: { actions: { view: false } } } }).props.contentState.kind, 'denied');
     const retained = { note: { name: 'Saved', actions: { view: true, update: true } } };
     const refreshFailure = render({ data: retained, isError: true, error: { response: { status: 500 } } });
-    assert.equal(refreshFailure.props.children[0].props.kind, 'error');
+    assert.equal(refreshFailure.props.children[0].props.variant, 'error');
     assert.equal(refreshFailure.props.children[1].type, module.exports.RecordDetails);
-    assert.equal(render({ data: retained, isError: true, error: { response: { status: 403 } } }).props.children.props.kind, 'permission');
+    assert.equal(render({ data: retained, isError: true, error: { response: { status: 403 } } }).props.contentState.kind, 'denied');
     const readPage = render({ data: retained });
     const editLink = readPage.props.actions.props.children.find(child => child?.type === host.NxLinkButton);
     assert.equal(editLink?.props.href, '/notes/record/edit');
     assert.equal(editLink?.props.variant, 'secondary');
     await assert.rejects(mutationOptions.mutationFn({ name: 'Forbidden read write' }), /not editable/);
     assert.throws(() => module.exports.default({}), /explicit SDK route mode/);
-    assert.equal(render({ data: { note: { name: 'Read only', actions: { view: true, update: false } } } }, 'edit').props.children.props.kind, 'permission');
+    assert.equal(render({ data: { note: { name: 'Read only', actions: { view: true, update: false } } } }, 'edit').props.contentState.kind, 'denied');
     // Execute generated completion without making another API write.
     const savedQueries = [];
     dependencies['@tanstack/react-query'].useQueryClient = () => ({

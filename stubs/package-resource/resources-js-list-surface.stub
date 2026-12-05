@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     isHttpError,
+    READ_ACCESS_DENIED,
+    type NxContentState,
     type ResourceRef,
     type ResourceListParams,
     type AppRoutePrefetchContext,
@@ -27,7 +29,6 @@ import {
     useWorkSurfaceLabels,
     useOpenResourceWorkTab,
     useRegisterListLocateAction,
-    NxButton,
     NxPageFrame,
     NxEmptyView,
     NxLinkButton,
@@ -144,11 +145,23 @@ export default function {{ ResourceName }}ListSurface() {
         : {{ legalEntityOwned }} && organizationScope.isError ? organizationScope.targets.error
         : !{{ legalEntityOwned }} && permissionsError ? permissionsFailure : listFailure;
     const failureStatus = isHttpError(failure) ? failure.response?.status : undefined;
+    const readDenied = failureStatus === 403 || (!accessPending && !listError && !canRead);
     const listReadable = !!tenantId && canRead && !accessPending && !listError;
     const rows = listReadable ? list?.data ?? [] : [];
     const meta = listReadable ? list?.meta : undefined;
     const canCreate = (listReadable || (!!tenantId && !canRead && !accessPending && !listError))
         && (meta?.actions.create ?? canCreateFallback);
+    const retryRead = () => {
+        if (contextError) return refetchContext();
+        if ({{ legalEntityOwned }} && organizationScope.isError) return organizationScope.targets.refetch();
+        if (!{{ legalEntityOwned }} && permissionsError) return refetchPermissions();
+        return canRead ? refetch() : undefined;
+    };
+    const contentState: NxContentState = readDenied
+        ? { ...READ_ACCESS_DENIED, testId: '{{ resourceKebab }}-no-access' }
+        : listError ? { kind: 'error', onRetry: retryRead }
+        : accessPending || isLoading ? { kind: 'loading' }
+        : { kind: 'ready' };
     const labels = useWorkSurfaceLabels({
         action: 'list',
         resourceLabel: t('{{ resource_key }}.list.title'),
@@ -326,22 +339,10 @@ export default function {{ ResourceName }}ListSurface() {
                                 rows={rows}
                                 columns={columns}
                                 getKey={ {{ resourceCamel }}ResourceId }
-                                loading={isLoading}
-                                access={listError ? undefined : accessPending ? { state: 'pending' } : !canRead ? {
-                                    state: 'denied',
-                                    deniedTestId: '{{ resourceKebab }}-no-access',
-                                    deniedAction: <NxButton type="button" variant="primary" onClick={() => window.alert(t('common.actions.access_request_pending'))}>{t('common.actions.request_access')}</NxButton>,
-                                } : undefined}
-                                error={listError}
+                                contentState={contentState}
+                                refresh={listReadable ? { onRefresh: async () => { await refetch(); }, isRefreshing: isFetching } : undefined}
                                 errorDescription={failureStatus === 401 ? t('common.errors.unauthenticated')
-                                    : failureStatus === 403 ? t('common.status.no_access_description')
                                     : failureStatus === 404 ? t('common.status.not_found_description') : undefined}
-                                onRetry={() => {
-                                    if (contextError) void refetchContext();
-                                    else if ({{ legalEntityOwned }} && organizationScope.isError) void organizationScope.targets.refetch();
-                                    else if (!{{ legalEntityOwned }} && permissionsError) void refetchPermissions();
-                                    else if (canRead) void refetch();
-                                }}
                                 hasActiveQuery={Boolean(search.trim())}
                                 emptyState={{
                                     title: t('{{ resource_key }}.list.empty'),

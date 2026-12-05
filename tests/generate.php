@@ -56,7 +56,8 @@ try {
     assert(str_contains($instructions, 'docs/README.md'));
     assert(str_contains($instructions, 'For new cross-App, Party, user and person-profile reads'));
     assert(str_contains($instructions, '`ResourceReferenceQueries` for cross-App'));
-    assert(str_contains($instructions, '`IdentityQueries` for Party'));
+    assert(str_contains($instructions, '`Nexia\Laravel\Directory\Party` and `User`'));
+    assert(str_contains($instructions, '`PersonProfileDirectory`'));
     assert(str_contains($instructions, 'Legacy'));
     assert(str_contains($instructions, 'status`, `data`, `page`, and'));
     assert(str_contains($instructions, 'https://developers.nexia.to/docs/building-apps-localize-an-app'));
@@ -76,7 +77,7 @@ try {
     assert(str_contains($workflow, "php-version: '8.5.12'"));
     assert(str_contains(file_get_contents($directory.'/Dockerfile'), 'FROM php:8.5.12-cli-bookworm@sha256:'));
     assert(! str_contains(file_get_contents($directory.'/Dockerfile'), 'pdo_pgsql mbstring dom'));
-    assert($composer['require']['nexia-cloud-os/sdk-laravel'] === '^0.10.22');
+    assert($composer['require']['nexia-cloud-os/sdk-laravel'] === '^0.12.4');
     assert(str_contains(file_get_contents($directory.'/Dockerfile'), 'nexia-cloud-os/devtools:'));
     assert(! isset($composer['require']['nexia/sdk-laravel']));
     assert($composer['autoload']['psr-4'] === ['Nexia\\Apps\\Acme\\LeaveManager\\' => 'src/']);

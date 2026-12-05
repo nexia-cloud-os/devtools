@@ -16,7 +16,7 @@ try {
         ['make:app', 'TypeProof', '--vendor=example', '--family=other', `--directory=${app}`],
         ['make:resource', app, 'Note', '--label-ko=노트', '--record-owner=tenant'],
         ['make:resource', app, 'Memo', '--label-ko=메모', '--record-owner=legal_entity'],
-        ['make:page', app, 'WorkSummary', '--label-ko=업무 요약', '--with-record'],
+        ['make:page', app, 'WorkSummary', '--label-ko=업무 요약'],
     ]) execFileSync('php', [tool, ...args, '--no-interaction'], { stdio: 'pipe' });
     await symlink(modules, path.join(app, 'node_modules'), 'dir');
     await writeFile(path.join(app, 'tsconfig.json'), JSON.stringify({
@@ -24,7 +24,7 @@ try {
             target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler',
             jsx: 'react-jsx', strict: true, noEmit: true, skipLibCheck: true,
             allowImportingTsExtensions: true, resolveJsonModule: true,
-            esModuleInterop: true, types: ['vite/client'],
+            esModuleInterop: true, types: ['vite/client', '@testing-library/jest-dom/vitest'],
         },
         include: ['resources/js/**/*.ts', 'resources/js/**/*.tsx'],
     }));
