@@ -307,7 +307,11 @@ function RecordContent({
                 setSavedWithoutRead(true);
                 return;
             }
-            navigate({{ resourceCamel }}ShowRoute({{ resourceCamel }}ResourceId(record)));
+            const returnToList = {{ resourceCamel }}ListRoute();
+            const completion = { resourceId: "", returnToList: { route: returnToList } };
+            if (!await resourceCreateCompletion.complete(completion)) {
+                navigate(returnToList, { replace: true });
+            }
         },
     });
     const labels = useWorkSurfaceLabels({

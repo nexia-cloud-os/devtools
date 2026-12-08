@@ -170,7 +170,7 @@ try {
     const module = { exports: {} };
     new Function('require', 'module', 'exports', compiledShow)(name => {
         if (name.endsWith('note-queries.ts')) return queryModule.exports;
-        if (name.endsWith('note-resource-contract.ts')) return { noteShowRoute: id => `/notes/${id}`, noteEditRoute: id => `/notes/${id}/edit`, noteResourceId: record => record.public_id ?? 'record', notePermissions: { create: 'trial.note.create' } };
+        if (name.endsWith('note-resource-contract.ts')) return { noteListRoute: () => '/notes', noteShowRoute: id => `/notes/${id}`, noteEditRoute: id => `/notes/${id}/edit`, noteResourceId: record => record.public_id ?? 'record', notePermissions: { create: 'trial.note.create' } };
         assert(name in dependencies, `Unexpected generated dependency: ${name}`);
         return dependencies[name];
     }, module, module.exports);
@@ -227,7 +227,7 @@ try {
     assert.deepEqual(updateDraft({ name: 'Submitted', baseline: '' }), { name: 'Server normalized', baseline: 'Server normalized' });
     dependencies.react.useState = value => [value, () => {}];
 
-    // Manual creation must not navigate to a forbidden detail or leave a second
+    // Manual creation must not navigate to a forbidden list or leave a second
     // POST available after success. The picker continuation still takes priority.
     const originalState = dependencies.react.useState;
     let savedWithoutRead = false;
@@ -235,7 +235,14 @@ try {
         ? [savedWithoutRead, next => { savedWithoutRead = next; }]
         : originalState(value);
     let continued = false;
-    host.useResourceCreateCompletion = () => ({ complete: async () => continued });
+    let listHandled = false;
+    const completionInputs = [];
+    host.useResourceCreateCompletion = () => ({
+        complete: async input => {
+            completionInputs.push(input);
+            return input.returnToList ? listHandled : continued;
+        },
+    });
     render({}, 'create');
     const manualMutation = mutationOptions;
     const navigationCount = navigations.length;
@@ -252,7 +259,12 @@ try {
     assert.equal(savedWithoutRead, false);
     continued = false;
     await manualMutation.onSuccess({ note: { ...response.note, actions: { ...response.note.actions, view: true } } });
-    assert.deepEqual(navigations.at(-1), ['/notes/created-id']);
+    assert.deepEqual(navigations.at(-1), ['/notes', { replace: true }]);
+    assert.deepEqual(completionInputs.at(-1).returnToList, { route: '/notes' });
+    listHandled = true;
+    const navigationCountAfterFallback = navigations.length;
+    await manualMutation.onSuccess({ note: { ...response.note, actions: { ...response.note.actions, view: true } } });
+    assert.equal(navigations.length, navigationCountAfterFallback);
     dependencies.react.useState = originalState;
 
     host.NxDetailRow = 'detail-row';
