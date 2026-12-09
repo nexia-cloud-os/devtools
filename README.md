@@ -82,6 +82,8 @@ without a generated information-schema file. Existing split Show/Form screens
 must be migrated explicitly before regeneration, even with --force; custom
 source is never silently deleted. Adopt the matching Core record-shape routing.
 
+Generated list pages assign a stable `tableId` for saved column configurations. Use distinct stable IDs and column keys in custom tables, including dashboard and dialog tables.
+
 Generated list pages configure ResourceTable directly; they do not add a
 pass-through ListSection. RecordSurface owns its editing form in the same file,
 with a shared resource Input type for submission. Detail/list requests and shared deletion/cache invalidation live

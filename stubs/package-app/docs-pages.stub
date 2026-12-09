@@ -47,6 +47,8 @@ reference for the first three; do not invent a fifth kind.
 | Resource list / form / detail | The generated triad. The list is `NxPageFrame` + `WorkSurface` + `WorkSection layout="fullBleed"` + `ResourceTable`; create is its own `/new` route; record actions live in the row action menu. | `/apps/people/employment-categories` |
 | Config form | Owns exactly one record and edits its field set; it does not browse a collection. Optional parent selector plus a link to that parent's list, then `NxSectionCard` sections of `NxFieldset` / `NxFormField`. | `/apps/quality/settings/policies` |
 
+Give each logical `ResourceTable` a stable `tableId` and preserve its column keys so the host can restore saved visibility and order.
+
 The generated App declares an initially empty default dashboard. Add authorized
 reports and supported dashboard content as needed. The generated overview route
 and surface remain as a compatibility fallback; do not extend it into a new

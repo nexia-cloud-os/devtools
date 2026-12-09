@@ -235,6 +235,7 @@ export default function {{ ResourceName }}ListSurface() {
     const createHref = creatableLegalEntityPublicIds.length === 1
         ? {{ resourceCamel }}CreateRoute() + `?legal_entity_public_id=${encodeURIComponent(creatableLegalEntityPublicIds[0]!)}`
         : {{ resourceCamel }}CreateRoute();
+    // Preserve tableId and column keys across changes so saved layouts still match.
     const columns: ResourceTableColumn<{{ ResourceName }}Record>[] = [
         // `sortable` is a visual candidate. ResourceTable intersects it with
         // the backend `meta.list_schema.sortable` catalog before activation.
