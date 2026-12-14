@@ -25,7 +25,7 @@ For table bulk actions on a compatible host, pass an icon, a localized tooltip k
 | App overview and dashboard | https://developers.nexia.to/docs/platform-extensions-add-dashboard-widget |
 | Resource, data model and migration | https://developers.nexia.to/docs/building-apps-create-a-resource and https://developers.nexia.to/docs/building-apps-data-model-and-migrations |
 | API, actor and authorization | https://developers.nexia.to/docs/building-apps-add-api-and-authorization |
-| Cross-App data and batching | https://developers.nexia.to/docs/platform-extensions-resource-references |
+| Cross-App data, Foundation items and counterparties, and batching | https://developers.nexia.to/docs/platform-extensions-resource-references |
 | Events and background work | https://developers.nexia.to/docs/building-apps-handle-events-and-async-work |
 | Translation catalogs | https://developers.nexia.to/docs/building-apps-localize-an-app |
 | Testing and release | https://developers.nexia.to/docs/building-apps-test-an-app and https://developers.nexia.to/docs/building-apps-release-an-app |
@@ -52,6 +52,11 @@ retry without protection. Matching SDK, Core and runtime support is required.
 For cross-App list references, batch unique IDs for the authorized page and
 preserve actor, organization, date, and purpose boundaries. Follow the guide's
 compatibility and fallback rules; do not retry omitted IDs as an access bypass.
+Use `core.foundation_item` and `core.foundation_counterparty` for shared item
+and trading-relationship references. Declare the target on the consuming field,
+revalidate the selected public ID with `ResourceReferenceSelections::resolve()`
+using the actor, the record's Legal Entity and the transaction date. Preserve
+the applied values on the App's transaction.
 For new cross-App, Party, user and person-profile reads, prefer the standard
 chainable APIs on supported hosts: use `ResourceReferenceQueries` for cross-App
 reads. Use the public `Nexia\Laravel\Directory\Party` and `User` models
@@ -60,7 +65,9 @@ legacy identity batches that depend on ordered per-query results. See
 https://developers.nexia.to/docs/platform-extensions-resource-references for
 examples and supported conditions. A query executes at `get()`, and the result
 contains `status`, `data`, `page`, and `error`; check each status before using
-data. Prefer `queryBatch()` when independent queries can share a batch. Legacy
+data. Use `where('id', $id)` or `whereIn('id', $ids)` for ID reads and
+`search()->page()` for paged search. Prefer `queryBatch()` when independent
+queries can share a batch. Legacy
 lookup methods are deprecated where an equivalent standard query is available,
 but remain supported for the transition and older hosts. Preserve their return
 and failure handling when maintaining old code. Pagination and historical reads
