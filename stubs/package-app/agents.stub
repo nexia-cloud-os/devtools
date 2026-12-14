@@ -25,7 +25,7 @@ For table bulk actions on a compatible host, pass an icon, a localized tooltip k
 | App overview and dashboard | https://developers.nexia.to/docs/platform-extensions-add-dashboard-widget |
 | Resource, data model and migration | https://developers.nexia.to/docs/building-apps-create-a-resource and https://developers.nexia.to/docs/building-apps-data-model-and-migrations |
 | API, actor and authorization | https://developers.nexia.to/docs/building-apps-add-api-and-authorization |
-| Cross-App data, Foundation items and counterparties, and batching | https://developers.nexia.to/docs/platform-extensions-resource-references |
+| Cross-App data, shared Foundation references, and batching | https://developers.nexia.to/docs/platform-extensions-resource-references |
 | Events and background work | https://developers.nexia.to/docs/building-apps-handle-events-and-async-work |
 | Translation catalogs | https://developers.nexia.to/docs/building-apps-localize-an-app |
 | Testing and release | https://developers.nexia.to/docs/building-apps-test-an-app and https://developers.nexia.to/docs/building-apps-release-an-app |
@@ -57,6 +57,10 @@ and trading-relationship references. Declare the target on the consuming field,
 revalidate the selected public ID with `ResourceReferenceSelections::resolve()`
 using the actor, the record's Legal Entity and the transaction date. Preserve
 the applied values on the App's transaction.
+For finance references on a supporting Core host, see the same guide for the
+available targets, Legal Entity read grants, and identity migration checks.
+Check a new selection in the record's Legal Entity and retain the original
+public ID and transaction values on older records.
 For new cross-App, Party, user and person-profile reads, prefer the standard
 chainable APIs on supported hosts: use `ResourceReferenceQueries` for cross-App
 reads. Use the public `Nexia\Laravel\Directory\Party` and `User` models

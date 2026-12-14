@@ -66,6 +66,8 @@ try {
     assert(str_contains($instructions, 'Separate App overview screens are deprecated'));
     assert(str_contains($instructions, 'https://developers.nexia.to/docs/building-apps-build-a-frontend-surface'));
     assert(str_contains($instructions, 'https://developers.nexia.to/docs/platform-extensions-resource-references'));
+    assert(str_contains($instructions, 'For finance references on a supporting Core host'));
+    assert(str_contains($instructions, 'Legal Entity read grants, and identity migration checks'));
     assert(! str_contains($instructions, '31 groups / 400 selectors'));
     assert(! str_contains($instructions, 'NxOrganizationTargetSelector'));
     file_put_contents($directory.'/AGENTS.md', "Developer-owned App rules\n");
