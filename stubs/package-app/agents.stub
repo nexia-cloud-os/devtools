@@ -61,6 +61,11 @@ For finance references on a supporting Core host, see the same guide for the
 available targets, Legal Entity read grants, and identity migration checks.
 Check a new selection in the record's Legal Entity and retain the original
 public ID and transaction values on older records.
+On compatible hosts, a dated browser selector may send `as_of_business_date`
+for the record's business date. The host restores tenant scope, and the
+record's Legal Entity defines the selection scope inside it. A form editing
+both Foundation and App-owned fields applies the grants for each owning
+write. Keep the committed shared identity and revision when retrying App settings.
 For new cross-App, Party, user and person-profile reads, prefer the standard
 chainable APIs on supported hosts: use `ResourceReferenceQueries` for cross-App
 reads. Use the public `Nexia\Laravel\Directory\Party` and `User` models
