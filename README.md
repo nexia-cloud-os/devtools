@@ -57,7 +57,7 @@ For a local install without changing global tools, use
 `npm exec --yes --package=npm@11.6.2 -- npm install`. Generated Docker images include npm 11.6.2.
 `dist/frontend` contains ES modules, lazy chunks and a Vite manifest; SDK/React
 peers are supplied by the host. The build is separate from source validation.
-Generated packages require React SDK `^0.11.0` and Laravel SDK `^0.12.4 || ^0.13.0`.
+Generated packages require React SDK `^0.11.9 || ^0.12.0` and Laravel SDK `^0.13.12 || ^0.14.0`.
 The shared `nexiaAppConfig(import.meta.url)` build uses the React SDK to
 preload lazy surfaces and their dependencies in parallel. Keep its relative asset
 URLs, external host peers and `nexia-host.json` contract when extending Vite.

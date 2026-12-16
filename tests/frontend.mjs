@@ -20,8 +20,8 @@ try {
         ['make:page', app, 'WorkSummary', '--label-ko=업무 요약'],
     ]) execFileSync('php', [tool, ...args, '--no-interaction'], { stdio: 'pipe' });
     const packageJson = JSON.parse(await readFile(path.join(app, 'package.json'), 'utf8'));
-    assert.equal(packageJson.peerDependencies['@nexia/sdk'], '^0.11.0');
-    assert.equal(packageJson.devDependencies['@nexia/sdk'], '^0.11.0');
+    assert.equal(packageJson.peerDependencies['@nexia/sdk'], '^0.11.9 || ^0.12.0');
+    assert.equal(packageJson.devDependencies['@nexia/sdk'], '^0.11.9 || ^0.12.0');
     const entrySource = await readFile(path.join(app, 'resources/js/index.ts'), 'utf8');
     assert.match(entrySource, /appKey: 'frontend-proof'/);
     assert(entrySource.includes("resourceContracts: import.meta.glob('./resources/*/*-resource-contract.ts')"));

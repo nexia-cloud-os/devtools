@@ -281,7 +281,7 @@ function RecordContent({
         onError: (mutationError: unknown) => {
             const parsed = parseMutationFormError({
                 error: mutationError,
-                t: (key, options) => t(key, { ...options }),
+                t: (...[key, options]) => t(key, { ...options }),
                 fallback: t('common.status.error'),
                 fieldLabel: (field) =>
                     t(`{{ resource_key }}.${field}.label`, {

@@ -30,7 +30,7 @@ function Editor({ record, tenantId }: { record: {{ PageName }}Record; tenantId: 
     });
     const error = save.isError ? parseMutationFormError({
         error: save.error,
-        t: (key, options) => t(key, { ...options }),
+        t: (...[key, options]) => t(key, { ...options }),
         fallback: t('common.status.error'),
         fieldLabel: field => field === 'title' ? t('{{ appKey }}.pages.{{ pageKey }}.title') : field,
     }) : null;

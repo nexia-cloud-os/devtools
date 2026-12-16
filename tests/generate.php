@@ -79,7 +79,7 @@ try {
     assert(str_contains($workflow, "php-version: '8.5.12'"));
     assert(str_contains(file_get_contents($directory.'/Dockerfile'), 'FROM php:8.5.12-cli-bookworm@sha256:'));
     assert(! str_contains(file_get_contents($directory.'/Dockerfile'), 'pdo_pgsql mbstring dom'));
-    assert($composer['require']['nexia-cloud-os/sdk-laravel'] === '^0.12.4 || ^0.13.0');
+    assert($composer['require']['nexia-cloud-os/sdk-laravel'] === '^0.13.12 || ^0.14.0');
     assert(str_contains(file_get_contents($directory.'/Dockerfile'), 'nexia-cloud-os/devtools:'));
     assert(! isset($composer['require']['nexia/sdk-laravel']));
     assert($composer['autoload']['psr-4'] === ['Nexia\\Apps\\Acme\\LeaveManager\\' => 'src/']);
