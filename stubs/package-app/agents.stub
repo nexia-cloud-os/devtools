@@ -2,20 +2,12 @@
 
 ## Start with this App
 
-- Read `nexia.json`, `composer.json`, `package.json`, `README.md`, `docs/README.md`,
-  and relevant App-owned docs for identity, commands, and domain rules. Inspect
-  the affected source and callers before editing; preserve existing work,
-  migrations, and data.
-- Work only in this App using installed public SDK contracts. Do not import,
-  copy, or patch Core, another App, or installed dependencies. Report a missing
-  public capability through developer support without exposing credentials or data.
-- Check the installed SDK versions and target host compatibility before using a
-  contract. Read only the relevant guides below; use `nexia docs search "topic"`
-  and `nexia docs read <document-id>` or the linked website when needed.
-
-Give each `ResourceTable` a distinct, stable `tableId`, including detail tables and dialogs. Keep that ID and column keys stable so the host can restore saved layouts.
-
-For table bulk actions on a compatible host, pass an icon, a localized tooltip key, and a handler in `ResourceTable.bulkActions`. See the [Resource table example](https://developers.nexia.to/examples/resource-table).
+Read `nexia.json`, `composer.json`, `package.json`, `README.md`, `docs/README.md`
+and relevant domain docs. Check callers, installed SDK versions and host support.
+Preserve existing work, migrations and data. Edit only this App. Use public SDK
+contracts. Never import or copy Core or another App, or patch dependencies.
+Report missing capabilities to developer support without secrets or tenant data.
+Use the relevant links below or `nexia docs search "topic"` and `nexia docs read <document-id>`.
 
 ## Choose guidance for the task
 
@@ -30,83 +22,48 @@ For table bulk actions on a compatible host, pass an icon, a localized tooltip k
 | Translation catalogs | https://developers.nexia.to/docs/building-apps-localize-an-app |
 | Testing and release | https://developers.nexia.to/docs/building-apps-test-an-app and https://developers.nexia.to/docs/building-apps-release-an-app |
 
-For frontend work, prefer existing public `@nexia/sdk/host` components and
-patterns whenever they meet the need. Use their supported props and slots;
-scope custom styles to App-owned markup instead of overriding host internals.
-With React SDK 0.11.0 and its matching host, pass the resolved `contentState`
-for page, section, table, and widget reads using the existing authorization
-decision and read result. Set table refresh through `refresh` and error retry
-through the error state.
-Use `partial` for a combined result when a temporary error leaves part of it
-unavailable. Retry only the failed reads. Show authorized results normally when
-some scopes are inaccessible. Supply access-request actions only when they run
-the corresponding workflow. Use page breadcrumbs or App navigation for list links. See the
-[read state example](https://developers.nexia.to/examples/empty-states).
-Use the generated default dashboard and SDK report contracts for the App
-overview. Separate App overview screens are deprecated; keep the generated
-fallback route for existing hosts and do not add overview features to it.
-For protected cross-App ID reads, use the existing `includeProtectedValues` context;
-the owner must authorize the purpose and scope. Never log protected values or
-retry without protection. Matching SDK, Core and runtime support is required.
+## Implementation checks
 
-For cross-App list references, batch unique IDs for the authorized page and
-preserve actor, organization, date, and purpose boundaries. Follow the guide's
-compatibility and fallback rules; do not retry omitted IDs as an access bypass.
-Use `core.foundation_item` and `core.foundation_counterparty` for shared item
-and trading-relationship references. Declare the target on the consuming field,
-revalidate the selected public ID with `ResourceReferenceSelections::resolve()`
-using the actor, the record's Legal Entity and the transaction date. Preserve
-the applied values on the App's transaction.
-For finance references on a supporting Core host, see the same guide for the
-available targets, Legal Entity read grants, and identity migration checks.
-Check a new selection in the record's Legal Entity and retain the original
-public ID and transaction values on older records.
-On compatible hosts, a dated browser selector may send `as_of_business_date`
-for the record's business date. The host restores tenant scope, and the
-record's Legal Entity defines the selection scope inside it. A form editing
-both Foundation and App-owned fields applies the grants for each owning
-write. Keep the committed shared identity and revision when retrying App settings.
-For new cross-App, Party, user and person-profile reads, prefer the standard
-chainable APIs on supported hosts: use `ResourceReferenceQueries` for cross-App
-reads. Use the public `Nexia\Laravel\Directory\Party` and `User` models
-for directory reads and `PersonProfileDirectory` for person profiles. Keep
-legacy identity batches that depend on ordered per-query results. See
-https://developers.nexia.to/docs/platform-extensions-resource-references for
-examples and supported conditions. A query executes at `get()`, and the result
-contains `status`, `data`, `page`, and `error`; check each status before using
-data. Use `where('id', $id)` or `whereIn('id', $ids)` for ID reads and
-`search()->page()` for paged search. Prefer `queryBatch()` when independent
-queries can share a batch. Legacy
-lookup methods are deprecated where an equivalent standard query is available,
-but remain supported for the transition and older hosts. Preserve their return
-and failure handling when maintaining old code. Pagination and historical reads
-require provider support; never broaden authority to retry omitted IDs.
-Existing context filters may be ignored by legacy providers; if migration
-requires `allowLegacyContextFilters()`, never treat those filters as an
-authorization boundary. New builder conditions still require schema validation.
-For protected cross-App ID reads, use standard `query()` with an
-`includeProtectedValues` context; the owner must authorize the purpose and
-scope. Existing `resolve()`/`resolveMany()` also support this option on matching hosts.
-Never log protected values or retry without protection. Matching SDK, Core and
-runtime support is required.
-For translations, reuse supported host `common.*` keys for shared UI and keep
-App-owned domain wording in flat `resources/lang/<locale>.json` catalogs. Each
-value may contain at most 2,000 Unicode characters, including descriptions.
-The exported runtime catalog is limited to 1 MiB, 20 locales and 1,000 exported
-keys per locale; use `nexia check` to locate translation violations. Fix
-validation errors, including `CATALOG_VALIDATION_FAILED`, before retrying;
-never delete `.nexia` or reset data to bypass recovery status.
+- Prefer existing public `@nexia/sdk/host` components and slots. Scope CSS to App markup.
+  Give every `ResourceTable` a stable, unique `tableId` and stable column keys.
+  See [bulk actions](https://developers.nexia.to/examples/resource-table) and
+  [contentState and retry](https://developers.nexia.to/examples/empty-states).
+  On compatible hosts, derive `contentState` from authorization and read results.
+  Retry only failed reads. Show authorized data when other scopes are inaccessible.
+- Separate App overview screens are deprecated. Use the default dashboard and
+  SDK reports. Keep the overview fallback for older hosts.
+- Authorize and filter before pagination. Batch unique IDs on the authorized
+  page. Avoid per-row SQL and host calls. Preserve actor, organization, date
+  and purpose. Never broaden scope to recover omitted IDs.
+- For new cross-App, Party, user and person-profile reads on compatible hosts,
+  use `ResourceReferenceQueries` for cross-App queries, public directory models
+  `Nexia\Laravel\Directory\Party` and `User`, and `PersonProfileDirectory`.
+  Check `status`, `data`, `page`, and `error` before consuming results.
+  Legacy providers may ignore context filters. Never rely on them for authorization.
+  Preserve ordered batch results and failure handling when maintaining older clients.
+- Protected reads require owner approval for purpose and scope. Use
+  `includeProtectedValues` only with matching SDK, Core and runtime support.
+  Never log protected values or retry without protection.
+- Declare field meaning once in `fieldSchema`. Use the standard Composition query
+  for direct columns. Keep calculated aliases and visibility rules with their owner.
+  Verify both target type and ID for mixed references. Keep source documents direct.
+  See [report queries](https://developers.nexia.to/docs/app-sdk-governed-reports).
+- For Foundation items and counterparties, validate each selection for the actor,
+  record's Legal Entity and transaction date. Preserve historical IDs and values.
+  Check each owner's write grants separately. For finance references on a supporting Core host,
+  consult the Resource References guide for targets, Legal Entity read grants, and identity migration checks.
+- Reuse supported `common.*` keys. Keep domain wording in flat
+  `resources/lang/<locale>.json` catalogs. Fix `nexia check` errors before retrying.
+  Never delete `.nexia` or reset data to bypass recovery.
 
 ## App-owned guidance and delivery
 
-Maintain this file with the App's domain constraints, conventions, and focused
-checks. Keep shared platform details in the linked guides. Existing App files
-and instructions belong to their developer and are not replaced by tool updates.
+Maintain domain rules, conventions and focused checks here. Existing instructions
+belong to the developer. Tool updates preserve this file.
 
-Use the checks in README.md. At validation, start with relevant `nexia check`,
-`nexia test`, or `nexia test --frontend`, then verify changed behavior and
-permissions in the sandbox. Report source checks, observed runtime behavior and
-unverified items separately. Draft changes defer automated checks until testing,
-verification, finalization, commit, push, or PR is requested. Use a purpose-named
-branch. Never commit, push, submit,
-merge, publish, reset data, or send messages without authorization.
+Use a purpose-named branch. Drafts defer automation until testing, verification,
+finalization, commit, push or PR is requested. Follow README.md and run the
+relevant `nexia check`, `nexia test` or `nexia test --frontend`. Verify changed
+behavior and permissions in the sandbox. Report source checks, runtime observations
+and unverified items separately. Never commit, push, submit, merge, publish,
+reset data or send messages without authorization.

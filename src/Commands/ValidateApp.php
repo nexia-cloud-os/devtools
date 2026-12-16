@@ -8,6 +8,7 @@ use Illuminate\Console\Command;
 use Nexia\AppRuntime\AppPackageMetadataReader;
 use Nexia\Devtools\Commands\Concerns\WritesFlatTranslationCatalogs;
 use Nexia\Devtools\Validation\AppSurfaceStandardScanner;
+use Nexia\ResourceReference\ResourceRef;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
@@ -90,6 +91,9 @@ final class ValidateApp extends Command
                     if (preg_match('/(?:\$request(?:->|\?->)user\(\)|auth\(\)(?:->|\?->)user\(\))(?:->|\?->)getKey\(/', $code)) {
                         throw new RuntimeException('Authenticated users are not Eloquent models: '.substr($file->getPathname(), strlen($root) + 1).'. Use getAuthIdentifier() on the authenticated user; use key() for SDK Actor.');
                     }
+                    if (str_contains($code, 'fieldSchema:')) {
+                        $this->checkReferenceLiterals($tokens, substr($file->getPathname(), strlen($root) + 1));
+                    }
                     $checked[$file->getPathname()] = true;
                 }
             }
@@ -124,6 +128,44 @@ final class ValidateApp extends Command
             $this->error($exception->getMessage());
 
             return self::FAILURE;
+        }
+    }
+
+    /** Check only complete literals in a named fieldSchema array. Dynamic values require runtime validation. */
+    private function checkReferenceLiterals(array $tokens, string $path): void
+    {
+        $parts = [];
+        foreach ($tokens as $token) {
+            if (! is_array($token) || ! in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                $parts[] = is_array($token) ? $token[1] : $token;
+            }
+        }
+        $depth = 0;
+        foreach ($parts as $i => $part) {
+            if ($part === '[' && ($depth > 0 || (($parts[$i - 1] ?? null) === ':' && ($parts[$i - 2] ?? null) === 'fieldSchema'))) {
+                $depth++;
+            } elseif ($part === ']' && $depth > 0) {
+                $depth--;
+            } elseif ($depth === 2 && in_array($part, ["'accepted_resource_keys'", '"accepted_resource_keys"'], true)
+                && ($parts[$i + 1] ?? null) === '=>' && ($parts[$i + 2] ?? null) === '[') {
+                $seen = [];
+                for ($j = $i + 3; isset($parts[$j]) && $parts[$j] !== ']'; $j += 2) {
+                    // A spread, constant or expression requires the isolated catalog check.
+                    if (! in_array($parts[$j + 1] ?? null, [',', ']'], true)
+                        || ! preg_match('/^([\x22\x27])([a-zA-Z0-9._ -]*)\1$/D', $parts[$j], $match)) break;
+                    $target = $match[2];
+                    if (isset($seen[$target]) || ! ResourceRef::hasCanonicalIdentity(explode('.', $target)[0], $target)) {
+                        throw new RuntimeException($path.' has invalid accepted_resource_keys. Use unique canonical Resource keys.');
+                    }
+                    $seen[$target] = true;
+                    if ($parts[$j + 1] === ']') break;
+                }
+            } elseif ($depth === 2 && in_array($part, ["'reference_resource_key'", '"reference_resource_key"'], true)
+                && ($parts[$i + 1] ?? null) === '=>' && in_array($parts[$i + 3] ?? null, [',', ']'], true)
+                && preg_match('/^([\x22\x27])([a-zA-Z0-9._ -]*)\1$/D', $parts[$i + 2] ?? '', $match)
+                && ! ResourceRef::hasCanonicalIdentity(explode('.', $match[2])[0], $match[2])) {
+                throw new RuntimeException($path.' has an invalid reference_resource_key. Use a canonical App and Resource key.');
+            }
         }
     }
 }

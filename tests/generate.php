@@ -185,6 +185,9 @@ try {
     assert(! is_dir($directory.'/resources/js/resources/work-entries/inspector'));
     $module = file_get_contents($directory.'/src/Contribution/Resources/WorkEntryModule.php');
     require $directory.'/src/Contribution/Resources/WorkEntryModule.php';
+    $schema = WorkEntryModule::resourceModuleDefinition()->descriptor->fieldSchema;
+    assert($schema['name']['composition']['selectable'] === true);
+    assert(! is_subclass_of(WorkEntryModule::class, \Nexia\ResourceComposition\Contracts\CompositionQueryContribution::class));
     $mutation = WorkEntryModule::resourceModuleDefinition()->descriptor->mutation;
     assert($mutation->createInputSchema['required'] === ['name']);
     assert(! isset($mutation->updateInputSchema['required']));
@@ -353,6 +356,18 @@ try {
     assert($snapshot($directory) === $before);
     $run([...$sourceArgs, "--label-key=leave.bad'key", '--write', '--force'], false);
     $run(['validate', 'acme/leave']);
+    $probe = $directory.'/src/InvalidReference.php';
+    file_put_contents($probe, "<?php new ResourceDescriptor(fieldSchema: ['owner' => ['type' => 'string', 'reference_resource_key' => 'missing']]);");
+    assert(str_contains($run(['validate', 'acme/leave'], false), 'invalid reference_resource_key'));
+    file_put_contents($probe, "<?php new ResourceDescriptor(fieldSchema: ['owner' => ['type' => 'string', 'reference_resource_key' => 'people.'.OWNER]]);");
+    $run(['validate', 'acme/leave']);
+    foreach (["'trial.one', 'missing'", "'trial.one', 'trial.one'"] as $keys) {
+        file_put_contents($probe, "<?php new ResourceDescriptor(fieldSchema: ['owner' => ['accepted_resource_keys' => [{$keys}]]]);");
+        assert(str_contains($run(['validate', 'acme/leave'], false), 'invalid accepted_resource_keys'));
+    }
+    file_put_contents($probe, "<?php new ResourceDescriptor(fieldSchema: ['owner' => ['accepted_resource_keys' => ['trial.'.TYPE, ...KEYS]]]);");
+    $run(['validate', 'acme/leave']);
+    unlink($probe);
     $surfaceProbe = $directory.'/resources/js/RawIdentifierSurface.tsx';
     file_put_contents($surfaceProbe, 'const label = item.name ?? item.public_id;');
     assert(str_contains($run(['validate', 'acme/leave']), 'record-identifier-as-label'));

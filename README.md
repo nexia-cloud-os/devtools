@@ -5,6 +5,12 @@ and stubs. This development package is separate from the runtime SDK. It loads
 its own public dependencies and reads App metadata without executing the App's
 bootstrap, Composer scripts or providers.
 
+The source for new App `AGENTS.md` is `stubs/package-app/agents.stub`.
+Copy it unchanged to Core's `resources/developer-instructions/app.md` for the
+Developers console. With sibling `app-sdk` and `core` checkouts, run
+`node --test scripts/__tests__/developer-agent-instructions.test.mjs` from Core
+to check both copies. Leave existing developer-owned files intact.
+
 ```sh
 nexia setup --devtools
 nexia create app leave-manager --name LeaveManager --vendor acme --family people
@@ -127,3 +133,12 @@ labels. Explicit empty-state overviews and declared management workspaces keep
 their existing exceptions. Surface findings are warnings and do not turn an otherwise valid App into a
 failed metadata check. Invalid source boundaries, such as symlinks, still fail.
 This static check never loads Core or App PHP.
+
+## Report references
+
+Use the generated count report for a first check. Declare direct report fields in
+`fieldSchema` and verify the installed Composition catalog as the intended reader.
+`nexia check` checks literal `reference_resource_key` values and canonical, unique
+`accepted_resource_keys` array entries in named inline
+field schemas without running App PHP. Computed values, actual columns, matching
+target types and effective permissions still need isolated runtime checks.

@@ -78,6 +78,9 @@ final class {{ ResourceName }}Module extends AbstractResourceModule implements N
             labelKey: '{{ resourceKey }}.list.title',
             status: DescriptorStatus::Active,
             fieldSchema: [
+                // Reuse direct fields for reports. Add a provider only for a scoped or computed projection.
+                // Use shared Foundation identities for master data and direct references for source documents.
+                // JSON selectors need an authorized scalar projection before a report can join them.
                 // Report composition is opt-in: add only business fields with
                 // reviewed labels and authorization; never infer model columns.
                 // Person selector example; eligibility is login-member-only:
