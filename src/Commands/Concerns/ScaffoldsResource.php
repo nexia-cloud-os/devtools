@@ -398,6 +398,12 @@ trait ScaffoldsResource
             }
 
             $content = file_get_contents($stub);
+            // Keep the Request model and its $request route parameter intact.
+            if (basename($stub) === 'controller.stub' && $replacements['{{ resourceLower }}'] === 'request') {
+                $content = str_replace('use Illuminate\\Http\\Request;', 'use Illuminate\\Http\\Request as HttpRequest;', $content);
+                $content = str_replace('Request $request', 'HttpRequest $request', $content);
+                $content = preg_replace('/\$request\b/', '$httpRequest', $content);
+            }
             foreach ($replacements as $placeholder => $value) {
                 $content = str_replace($placeholder, $value, $content);
             }

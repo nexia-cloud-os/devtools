@@ -1,5 +1,10 @@
 # Nexia App devtools
 
+Nexia will soon support only Laravel and React SDK versions 1.0 and later.
+The exact end date for 0.x support will be announced separately.
+Check Core and runtime compatibility before switching. See the
+[SDK migration guide](https://developers.nexia.to/docs/app-sdk-overview).
+
 Standalone PHP App/resource generators, extracted from Core's existing commands
 and stubs. This development package is separate from the runtime SDK. It loads
 its own public dependencies and reads App metadata without executing the App's
@@ -10,6 +15,10 @@ Copy it unchanged to Core's `resources/developer-instructions/app.md` for the
 Developers console. With sibling `app-sdk` and `core` checkouts, run
 `node --test scripts/__tests__/developer-agent-instructions.test.mjs` from Core
 to check both copies. Leave existing developer-owned files intact.
+
+Use a CLI with Devtools 1.0 support. If the installed generator is pinned,
+`nexia setup --devtools --upgrade-devtools` explicitly replaces its constraint
+with `^1.0`. Existing Apps keep their files and dependencies.
 
 ```sh
 nexia setup --devtools
@@ -57,15 +66,15 @@ For a local install without changing global tools, use
 `npm exec --yes --package=npm@11.6.2 -- npm install`. Generated Docker images include npm 11.6.2.
 `dist/frontend` contains ES modules, lazy chunks and a Vite manifest; SDK/React
 peers are supplied by the host. The build is separate from source validation.
-Generated packages require React SDK `^0.11.9 || ^0.12.0` and Laravel SDK `^0.13.12 || ^0.14.0 || ^0.15.0`.
+Generated packages require React SDK `^1.0` and Laravel SDK `^1.0`.
 The shared `nexiaAppConfig(import.meta.url)` build uses the React SDK to
 preload lazy surfaces and their dependencies in parallel. Keep its relative asset
 URLs, external host peers and `nexia-host.json` contract when extending Vite.
 Do not switch to library mode, which disables Vite's default dependency preloading.
-Before generating a page or resource in an existing App, update its React SDK
-peer range and build SDK to 0.11.0 with the corresponding Core host. Generated read
-states require the corresponding Core host. Commit the resolved lock and rebuild
-the App artifacts before publication.
+Before using Devtools 1.0 in an existing App, migrate its calls and confirm
+that Core and the PHP runtime support SDK 1.0. Update the React peer and build
+dependencies together with the Laravel requirement. Commit the resolved locks
+and rebuild the App artifacts before publication.
 Generated Docker Compose runs `nexia dev --container` and publishes the preview
 only on host loopback. Set `NEXIA_PORT` to a different port for each App when
 running several Apps concurrently (default 4310). Build frontend assets before

@@ -1,7 +1,7 @@
 import type { useTranslation } from 'react-i18next';
 import type {
     ResourceActionDescriptor,
-    ResourceRef,
+    WorkTabRef,
 } from '@nexia/sdk';
 
 export interface {{ ResourceName }}Record {
@@ -133,7 +133,7 @@ export function {{ resourceCamel }}ResourceId(
 
 export function {{ resourceCamel }}ResourceRef(
     {{ resourceCamel }}: {{ ResourceName }}Record,
-): ResourceRef<{{ ResourceName }}Record> {
+): WorkTabRef<{{ ResourceName }}Record> {
     const id = {{ resourceCamel }}ResourceId({{ resourceCamel }});
 
     return {

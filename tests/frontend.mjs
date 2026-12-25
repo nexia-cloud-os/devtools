@@ -20,8 +20,8 @@ try {
         ['make:page', app, 'WorkSummary', '--label-ko=업무 요약'],
     ]) execFileSync('php', [tool, ...args, '--no-interaction'], { stdio: 'pipe' });
     const packageJson = JSON.parse(await readFile(path.join(app, 'package.json'), 'utf8'));
-    assert.equal(packageJson.peerDependencies['@nexia/sdk'], '^0.11.9 || ^0.12.0');
-    assert.equal(packageJson.devDependencies['@nexia/sdk'], '^0.11.9 || ^0.12.0');
+    assert.equal(packageJson.peerDependencies['@nexia/sdk'], '^1.0');
+    assert.equal(packageJson.devDependencies['@nexia/sdk'], '^1.0');
     const entrySource = await readFile(path.join(app, 'resources/js/index.ts'), 'utf8');
     assert.match(entrySource, /appKey: 'frontend-proof'/);
     assert(entrySource.includes("resourceContracts: import.meta.glob('./resources/*/*-resource-contract.ts')"));
@@ -166,6 +166,8 @@ try {
     }
     assert.equal(generatedFiles.filter(file => file.startsWith('notes/') && /\.tsx?$/.test(file)).length, 4);
     const noteContract = await readFile(path.join(app, 'resources/js/resources/notes/note-resource-contract.ts'), 'utf8');
+    assert.match(noteContract, /function noteResourceRef\(/);
+    assert.match(noteContract, /\): WorkTabRef<NoteRecord>/);
     assert.match(noteContract, /route: noteShowRoute\(id\)/);
     const module = { exports: {} };
     new Function('require', 'module', 'exports', compiledShow)(name => {

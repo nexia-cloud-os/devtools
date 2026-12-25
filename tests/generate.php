@@ -54,6 +54,11 @@ try {
     $instructions = file_get_contents($directory.'/AGENTS.md');
     assert(str_contains($instructions, '# leave App'));
     assert(str_contains($instructions, 'docs/README.md'));
+    foreach ([$instructions, file_get_contents($directory.'/README.md')] as $guide) {
+        assert(str_contains($guide, 'SDK versions 1.0 and later'));
+        assert(str_contains($guide, 'https://developers.nexia.to/docs/app-sdk-overview'));
+    }
+    assert(str_contains($instructions, 'queryBatch($queries)->get()'));
     assert(str_contains($instructions, 'For new cross-App, Party, user and person-profile reads'));
     assert(str_contains($instructions, '`ResourceReferenceQueries` for cross-App'));
     assert(str_contains($instructions, '`Nexia\Laravel\Directory\Party` and `User`'));
@@ -79,7 +84,7 @@ try {
     assert(str_contains($workflow, "php-version: '8.5.12'"));
     assert(str_contains(file_get_contents($directory.'/Dockerfile'), 'FROM php:8.5.12-cli-bookworm@sha256:'));
     assert(! str_contains(file_get_contents($directory.'/Dockerfile'), 'pdo_pgsql mbstring dom'));
-    assert($composer['require']['nexia-cloud-os/sdk-laravel'] === '^0.13.12 || ^0.14.0 || ^0.15.0');
+    assert($composer['require']['nexia-cloud-os/sdk-laravel'] === '^1.0');
     assert(str_contains(file_get_contents($directory.'/Dockerfile'), 'nexia-cloud-os/devtools:'));
     assert(! isset($composer['require']['nexia/sdk-laravel']));
     assert($composer['autoload']['psr-4'] === ['Nexia\\Apps\\Acme\\LeaveManager\\' => 'src/']);
@@ -183,6 +188,9 @@ try {
         assert(! str_contains(file_get_contents($file), 'Inspector'));
     }
     assert(! is_dir($directory.'/resources/js/resources/work-entries/inspector'));
+    $resourceContract = file_get_contents($directory.'/resources/js/resources/work-entries/work-entry-resource-contract.ts');
+    assert(str_contains($resourceContract, '): WorkTabRef<WorkEntryRecord>'));
+    assert(! str_contains($resourceContract, '): ResourceRef<'));
     $module = file_get_contents($directory.'/src/Contribution/Resources/WorkEntryModule.php');
     require $directory.'/src/Contribution/Resources/WorkEntryModule.php';
     $schema = WorkEntryModule::resourceModuleDefinition()->descriptor->fieldSchema;
@@ -239,6 +247,8 @@ try {
     };
     // Regeneration must preserve business code, registrations and persistence history.
     $controllerPath = $directory.'/src/Http/Controllers/RequestController.php';
+    (new Process([PHP_BINARY, '-l', $controllerPath]))->mustRun();
+    assert(str_contains(file_get_contents($controllerPath), 'function show(HttpRequest $httpRequest, string $request)'));
     file_put_contents($controllerPath, file_get_contents($controllerPath)."\n// App-owned customization.\n");
     $before = $snapshot($directory);
     $run(['make:resource', 'acme/leave', 'Request', '--label-ko=휴가 신청']);
