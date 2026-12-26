@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace {{ packageNamespace }}\Signature;
 
-use Nexia\Signature\Contracts\SignatureDocumentDataSourceProvider;
-use Nexia\Signature\SignatureDocumentDataDiagnostic;
-use Nexia\Signature\SignatureDocumentDataDiagnosticCode;
-use Nexia\Signature\SignatureDocumentDataQuery;
-use Nexia\Signature\SignatureDocumentDataResult;
-use Nexia\Signature\SignatureDocumentDataStatus;
+use Nexia\DocumentData\Contracts\DocumentDataSourceProvider;
+use Nexia\DocumentData\DocumentDataDiagnostic;
+use Nexia\DocumentData\DocumentDataDiagnosticCode;
+use Nexia\DocumentData\DocumentDataQuery;
+use Nexia\DocumentData\DocumentDataResult;
+use Nexia\DocumentData\DocumentDataStatus;
 
 /**
  * Fail-closed source skeleton. Implement the App-owned lookup only after the
  * explicit authorization and provenance TODOs below are complete.
  */
-final readonly class {{ providerClass }} implements SignatureDocumentDataSourceProvider
+final readonly class {{ providerClass }} implements DocumentDataSourceProvider
 {
     public const SOURCE_KEY = '{{ sourceKey }}';
 
@@ -53,10 +53,10 @@ final readonly class {{ providerClass }} implements SignatureDocumentDataSourceP
         return self::SOURCE_VERSION;
     }
 
-    public function resolve(SignatureDocumentDataQuery $query): SignatureDocumentDataResult
+    public function resolve(DocumentDataQuery $query): DocumentDataResult
     {
         if (! $this->matchesContract($query)) {
-            return self::unavailable(SignatureDocumentDataDiagnosticCode::Forbidden);
+            return self::unavailable(DocumentDataDiagnosticCode::Forbidden);
         }
 
         // TODO: Reauthorize the exact actor against every requested protected
@@ -78,10 +78,10 @@ final readonly class {{ providerClass }} implements SignatureDocumentDataSourceP
         // subject/source-ref, as-of, selected-ref, and tenant/Legal Entity
         // reauthorization all fail closed.
 
-        return self::unavailable(SignatureDocumentDataDiagnosticCode::Forbidden);
+        return self::unavailable(DocumentDataDiagnosticCode::Forbidden);
     }
 
-    private function matchesContract(SignatureDocumentDataQuery $query): bool
+    private function matchesContract(DocumentDataQuery $query): bool
     {
         return $query->appKey === $this->appKey()
             && $query->sourceKey === self::SOURCE_KEY
@@ -90,11 +90,11 @@ final readonly class {{ providerClass }} implements SignatureDocumentDataSourceP
             && array_diff($query->requestedFieldKeys, self::FIELD_KEYS) === [];
     }
 
-    private static function unavailable(SignatureDocumentDataDiagnosticCode $code): SignatureDocumentDataResult
+    private static function unavailable(DocumentDataDiagnosticCode $code): DocumentDataResult
     {
-        return new SignatureDocumentDataResult(
-            SignatureDocumentDataStatus::Unavailable,
-            diagnostics: [new SignatureDocumentDataDiagnostic($code)],
+        return new DocumentDataResult(
+            DocumentDataStatus::Unavailable,
+            diagnostics: [new DocumentDataDiagnostic($code)],
         );
     }
 }

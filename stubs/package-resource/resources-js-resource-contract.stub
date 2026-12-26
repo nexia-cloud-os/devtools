@@ -5,7 +5,6 @@ import type {
 } from '@nexia/sdk';
 
 export interface {{ ResourceName }}Record {
-    id: string;
     public_id: string;
     /** Present for Legal Entity-owned records; derived from the stored owner. */
     legal_entity_public_id?: string | null;
@@ -94,7 +93,7 @@ export function {{ resourceCamel }}ResourceActions(
 }
 
 export function {{ resourceCamel }}ApiRoute(
-    id?: string | number | null,
+    id?: string | null,
     legalEntityId?: string | null,
 ) {
     // Canonical resource endpoints carry no Shell Legal Entity state. List and
@@ -109,7 +108,7 @@ export function {{ resourceCamel }}ListRoute() {
     return '/apps/{{ appKey }}/{{ resourcePluralKebab }}';
 }
 
-export function {{ resourceCamel }}ShowRoute(id: string | number) {
+export function {{ resourceCamel }}ShowRoute(id: string) {
     return `/apps/{{ appKey }}/{{ resourcePluralKebab }}/${id}`;
 }
 
@@ -117,18 +116,18 @@ export function {{ resourceCamel }}CreateRoute() {
     return '/apps/{{ appKey }}/{{ resourcePluralKebab }}/new';
 }
 
-export function {{ resourceCamel }}EditRoute(id: string | number) {
+export function {{ resourceCamel }}EditRoute(id: string) {
     return `/apps/{{ appKey }}/{{ resourcePluralKebab }}/${id}/edit`;
 }
 
-export function {{ resourceCamel }}Route(id?: string | number | null) {
+export function {{ resourceCamel }}Route(id?: string | null) {
     return id ? {{ resourceCamel }}ShowRoute(id) : {{ resourceCamel }}ListRoute();
 }
 
 export function {{ resourceCamel }}ResourceId(
-    {{ resourceCamel }}: Pick<{{ ResourceName }}Record, 'id' | 'public_id'>,
+    {{ resourceCamel }}: Pick<{{ ResourceName }}Record, 'public_id'>,
 ) {
-    return String({{ resourceCamel }}.public_id ?? {{ resourceCamel }}.id);
+    return {{ resourceCamel }}.public_id;
 }
 
 export function {{ resourceCamel }}ResourceRef(

@@ -9,11 +9,11 @@ COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 COPY --from=composer /usr/bin/composer /usr/local/bin/composer
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
-ARG NEXIA_CLI_VERSION=alpha
-ARG NEXIA_DEVTOOLS_VERSION=^1.0
+ARG NEXIA_CLI_VERSION=2.0.0
+ARG NEXIA_DEVTOOLS_VERSION={{ sdkConstraint }}
 ENV COMPOSER_HOME=/opt/nexia-composer
 RUN npm install --global --ignore-scripts --no-audit --no-fund "@nexia/cli@${NEXIA_CLI_VERSION}" \
-    && composer global require "nexia-cloud-os/devtools:${NEXIA_DEVTOOLS_VERSION}" --no-interaction --no-scripts --no-plugins --prefer-dist \
+    && composer global require "nexia-cloud-os/devtools:${NEXIA_DEVTOOLS_VERSION}" "nexia-cloud-os/sdk-laravel:{{ sdkConstraint }}" --no-interaction --no-scripts --no-plugins --prefer-dist \
     && mkdir -p /workspace /nexia-config && chmod 1777 /nexia-config
 ENV PATH="/opt/nexia-composer/vendor/bin:${PATH}"
 ENV COMPOSER_HOME=/tmp/nexia-composer

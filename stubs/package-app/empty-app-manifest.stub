@@ -40,14 +40,7 @@ final class {{ appName }}AppManifest extends AbstractPackageAppManifest implemen
         ];
     }
 
-    public function tenantFilamentResources(): array
-    {
-        return [
-            // nexia:make-package-resource:tenant-filament-resources:end
-        ];
-    }
-
-    public function tenantMigrationPaths(): array
+{{ legacyFilamentHook }}    public function tenantMigrationPaths(): array
     {
         $path = __DIR__.'/../database/migrations/tenant';
 

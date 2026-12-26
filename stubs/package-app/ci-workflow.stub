@@ -38,6 +38,8 @@ jobs:
         run: npm install --ignore-scripts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Check TypeScript contracts
+        run: {{ typecheckCommand }}
       - name: Test standalone frontend
         run: npm test
       - name: Build standalone frontend

@@ -1,8 +1,8 @@
 # {{ appKey }} App
 
-Nexia will soon support only Laravel and React SDK versions 1.0 and later.
-The exact end date for 0.x support will be announced separately.
-Check Core and runtime compatibility before switching. See the
+Keep the SDK versions pinned by existing Apps, including 0.x, until their
+target hosts support the replacement. Check both
+Laravel and React requirements before switching. See the
 [SDK migration guide](https://developers.nexia.to/docs/app-sdk-overview).
 
 ## Start with this App
@@ -40,9 +40,15 @@ Use the relevant links below or `nexia docs search "topic"` and `nexia docs read
 - Authorize and filter before pagination. Batch unique IDs on the authorized
   page. Avoid per-row SQL and host calls. Preserve actor, organization, date
   and purpose. Never broaden scope to recover omitted IDs.
-- For new cross-App, Party, user and person-profile reads in SDK 1.0,
-  use `ResourceReferenceQueries` for cross-App queries, public directory models
-  `Nexia\Laravel\Directory\Party` and `User`, and `PersonProfileDirectory`.
+- For new cross-App, Party, user and person-profile reads, use
+  `ResourceReferenceQueries` for cross-App queries, public directory models
+  `Nexia\Laravel\Directory\Party` and `User`.
+  On SDK 2 use `Party::profiles($keys)` for protected profiles. Never import internal host adapters.
+  Use read-only Eloquent models for ordinary lookups within an authorized scope.
+  Use host contracts for current eligibility, platform objects and customer-managed databases.
+  For SDK 2, use `Nexia\DocumentData` for shared document values. Check the
+  [query migration table](https://developers.nexia.to/docs/building-apps-sdk-query-migration)
+  before replacing a required lookup or batch.
   Use `query($key, $context)->whereIn('id', $ids)->get()` for a page of IDs.
   Send independent selectors with `queryBatch($queries)->get()`. Check the
   outer error and each item's `status`, `data`, `page`, and `error` in order.

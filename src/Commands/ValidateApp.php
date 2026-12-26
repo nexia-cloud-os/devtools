@@ -7,11 +7,13 @@ namespace Nexia\Devtools\Commands;
 use Illuminate\Console\Command;
 use Nexia\AppRuntime\AppPackageMetadataReader;
 use Nexia\Devtools\Commands\Concerns\WritesFlatTranslationCatalogs;
+use Nexia\Devtools\Validation\AppSdkGeneration;
 use Nexia\Devtools\Validation\AppSurfaceStandardScanner;
 use Nexia\ResourceReference\ResourceRef;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
+use Symfony\Component\Process\Process;
 use Throwable;
 
 /** Local source checks only: never boot an App or execute its Composer scripts. */
@@ -61,7 +63,14 @@ final class ValidateApp extends Command
             if (! $manifestFound) {
                 throw new RuntimeException('Manifest file does not match the declared PSR-4 mapping.');
             }
-            foreach (['routes', 'database/migrations', 'tests'] as $directory) {
+            $generation = AppSdkGeneration::declared($composer);
+            AppSdkGeneration::checkPackage($root, $composer, $generation);
+            $directories = ['routes', 'database/migrations', 'tests'];
+            if ($generation === 2) {
+                $directories[] = 'resources/js';
+                $directories[] = 'integration';
+            }
+            foreach ($directories as $directory) {
                 if (is_dir($root.'/'.$directory)) {
                     $path = realpath($root.'/'.$directory);
                     if (is_link($root.'/'.$directory) || $path === false || ! str_starts_with($path, $root.'/')) {
@@ -113,6 +122,13 @@ final class ValidateApp extends Command
                             $length, 2000,
                         ));
                     }
+                }
+            }
+            if ($generation === 2) {
+                // Only the independently installed tool may provide executable checks.
+                $check = new Process([PHP_BINARY, AppSdkGeneration::retiredSymbolChecker(), '--app', ...array_unique($paths)]);
+                if ($check->run() !== 0) {
+                    throw new RuntimeException(str_replace($root.'/', '', $check->getErrorOutput()));
                 }
             }
             $surfaceViolations = (new AppSurfaceStandardScanner($root, $definition->appKey))->scan();

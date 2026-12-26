@@ -1,8 +1,8 @@
 # Nexia App devtools
 
-Nexia will soon support only Laravel and React SDK versions 1.0 and later.
-The exact end date for 0.x support will be announced separately.
-Check Core and runtime compatibility before switching. See the
+Keep the SDK versions pinned by existing Apps, including 0.x, until their
+target hosts support the replacement. Check both
+Laravel and React requirements before switching. See the
 [SDK migration guide](https://developers.nexia.to/docs/app-sdk-overview).
 
 Standalone PHP App/resource generators, extracted from Core's existing commands
@@ -16,9 +16,9 @@ Developers console. With sibling `app-sdk` and `core` checkouts, run
 `node --test scripts/__tests__/developer-agent-instructions.test.mjs` from Core
 to check both copies. Leave existing developer-owned files intact.
 
-Use a CLI with Devtools 1.0 support. If the installed generator is pinned,
-`nexia setup --devtools --upgrade-devtools` explicitly replaces its constraint
-with `^1.0`. Existing Apps keep their files and dependencies.
+Use CLI 2.0 with Devtools 2 and Laravel SDK 2. If the installed generator is
+pinned, inspect the selection with `nexia setup --devtools --dry-run` before
+using `--upgrade-devtools`. Existing Apps keep their files and dependencies.
 
 ```sh
 nexia setup --devtools
@@ -66,13 +66,27 @@ For a local install without changing global tools, use
 `npm exec --yes --package=npm@11.6.2 -- npm install`. Generated Docker images include npm 11.6.2.
 `dist/frontend` contains ES modules, lazy chunks and a Vite manifest; SDK/React
 peers are supplied by the host. The build is separate from source validation.
-Generated packages require React SDK `^1.0` and Laravel SDK `^1.0`.
+New Apps default to `^2.0` for Laravel and both React SDK entries.
+CLI 2 installs Devtools 2 and Laravel SDK 2 together with `nexia setup --devtools`.
+Preview a new App with `nexia create app workshop --vendor acme --family other --dry-run`.
+For an explicit 1.x scaffold use `--sdk 1` with CLI 2 or `--sdk=1` with
+`nexia-app make:app`. The Dockerfile pins CLI 2.0.0 independently of the App SDK.
+Use matching package sources and a compatible host before installing.
+`--repository-files-only` follows the existing PHP generation and rejects
+`--sdk`. Provide a legacy App's own package.json before adding support files.
+`nexia check` uses the generator's installed Laravel SDK to check PHP (including `tests/` and `integration/`) and
+`resources/js` in 2.x Apps for retired symbols and moved imports. The React
+SDK peer and development requirements must both select 2.x. Conflicting
+runtime or optional dependency ranges fail validation. Run `npm run typecheck`
+and `npm run build` separately. Generated CI runs both.
+Devtools 2 runs with Laravel SDK 2. Each App selects its own SDK generation.
+
 The shared `nexiaAppConfig(import.meta.url)` build uses the React SDK to
 preload lazy surfaces and their dependencies in parallel. Keep its relative asset
 URLs, external host peers and `nexia-host.json` contract when extending Vite.
 Do not switch to library mode, which disables Vite's default dependency preloading.
-Before using Devtools 1.0 in an existing App, migrate its calls and confirm
-that Core and the PHP runtime support SDK 1.0. Update the React peer and build
+Before switching an existing App to SDK 2.0, migrate its calls and confirm
+that Core and the PHP runtime support SDK 2.0. Update the React peer and build
 dependencies together with the Laravel requirement. Commit the resolved locks
 and rebuild the App artifacts before publication.
 Generated Docker Compose runs `nexia dev --container` and publishes the preview
@@ -123,7 +137,7 @@ Business pages include related read/edit routes sharing one lazy RecordSurface b
 
 Generated PHP/React Apps own menu placement in `nexia.json.navigation`. Each item selects a declared `screen` ID and may set `group`, `subgroup`, `sort`, and `icon`; routes, labels and permissions remain screen-owned. Both generators preflight the menu update and preserve existing placement. `--without-navigation` leaves the screen routable without a menu item. Existing Apps without this field retain their PHP menu until explicitly adopting the JSON list.
 
-Resource generation creates the PHP/React application screens by default. Add `--with-filament` only when you also need Filament administration screens. Omitting that option, including during `--force` regeneration, preserves existing administration files and their manifest registration.
+Resource generation creates the PHP/React application screens by default. SDK 2 omits `tenantFilamentResources()` and rejects `--with-filament`. Only use that option for legacy Apps that need Filament administration screens. Omitting that option, including during `--force` regeneration, preserves existing administration files and their manifest registration.
 
 ## Public CLI input
 

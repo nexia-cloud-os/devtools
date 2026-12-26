@@ -6,14 +6,14 @@ namespace {{ packageNamespace }}\Descriptors;
 
 use {{ packageNamespace }}\Signature\{{ providerClass }};
 use Nexia\AppDescriptors\AppDescriptorSet;
-use Nexia\AppDescriptors\SignatureDocumentDataFieldDescriptor;
+use Nexia\AppDescriptors\DocumentDataFieldDescriptor;
 use Nexia\AppDescriptors\SignatureDocumentDataSourceDescriptor;
+use Nexia\DocumentData\DocumentDataCardinality;
+use Nexia\DocumentData\DocumentDataFieldType;
+use Nexia\DocumentData\DocumentDataFormatter;
+use Nexia\DocumentData\DocumentDataLookupMode;
 use Nexia\Signature\Contracts\SignatureDocumentDataSourceContribution;
 use Nexia\Signature\SignatureDataClassification;
-use Nexia\Signature\SignatureDocumentDataCardinality;
-use Nexia\Signature\SignatureDocumentDataFieldType;
-use Nexia\Signature\SignatureDocumentDataFormatter;
-use Nexia\Signature\SignatureDocumentDataLookupMode;
 
 /**
  * Explicit App-owned contract for {{ sourceKey }}. This is not generated from
@@ -31,16 +31,16 @@ final class {{ contributionClass }} implements SignatureDocumentDataSourceContri
                 sourceKey: {{ providerClass }}::SOURCE_KEY,
                 sourceVersion: {{ providerClass }}::SOURCE_VERSION,
                 supportedSubjectResourceKeys: ['{{ subjectResourceKey }}'],
-                cardinality: SignatureDocumentDataCardinality::{{ cardinalityCase }},
-                lookupMode: SignatureDocumentDataLookupMode::{{ lookupModeCase }},
+                cardinality: DocumentDataCardinality::{{ cardinalityCase }},
+                lookupMode: DocumentDataLookupMode::{{ lookupModeCase }},
                 providedDataContracts: [],
                 fields: [
-                    new SignatureDocumentDataFieldDescriptor(
+                    new DocumentDataFieldDescriptor(
                         key: '{{ fieldKey }}',
-                        type: SignatureDocumentDataFieldType::{{ fieldTypeCase }},
+                        type: DocumentDataFieldType::{{ fieldTypeCase }},
                         required: true,
                         classification: SignatureDataClassification::{{ fieldClassificationCase }},
-                        formatters: [SignatureDocumentDataFormatter::{{ fieldFormatterCase }}],
+                        formatters: [DocumentDataFormatter::{{ fieldFormatterCase }}],
                         labelKey: '{{ fieldLabelKey }}',
                     ),{{ manyFields }}
                 ],

@@ -11,6 +11,7 @@ use Nexia\Contribution\ResourceRecordOwner;
 use Nexia\Devtools\Commands\Concerns\InteractsWithPackageApps;
 use Nexia\Devtools\Commands\Concerns\ScaffoldsResource;
 use Nexia\Devtools\Commands\Concerns\WritesFlatTranslationCatalogs;
+use Nexia\Devtools\Validation\AppSdkGeneration;
 use RuntimeException;
 
 class MakePackageResource extends Command
@@ -65,6 +66,13 @@ class MakePackageResource extends Command
         }
 
         $packageDir = $package['directory'];
+        if ($this->option('with-filament') && AppSdkGeneration::declared(
+            json_decode(file_get_contents($packageDir.'/composer.json'), true, flags: JSON_THROW_ON_ERROR),
+        ) === 2) {
+            $this->error('SDK 2 does not register Filament resources. Omit --with-filament.');
+
+            return self::FAILURE;
+        }
         $definition = $package['definition'];
         $jsonMenu = array_key_exists('navigation', $metadataReader->declaration($packageDir));
         $appKey = $definition->appKey;

@@ -24,10 +24,91 @@ $run = static function (array $arguments, bool $success = true) use ($root, $bin
     return $process->getOutput();
 };
 try {
-    $run(['make:app', 'LeaveManager', '--vendor=acme', '--family=people', '--key=leave', '--table-prefix=leave_records', '--dry-run']);
+    $run(['make:app', 'LeaveManager', '--sdk=1', '--vendor=acme', '--family=people', '--key=leave', '--table-prefix=leave_records', '--dry-run']);
     assert(! file_exists($root.'/acme'));
-    $run(['make:app', 'LeaveManager', '--vendor=acme', '--family=people', '--key=leave', '--table-prefix=leave_records']);
+    $run(['make:app', 'LeaveManager', '--sdk=1', '--vendor=acme', '--family=people', '--key=leave', '--table-prefix=leave_records']);
     $directory = $root.'/acme/leave';
+    assert(str_contains(file_get_contents($directory.'/Dockerfile'), 'NEXIA_CLI_VERSION=2.0.0'));
+    assert(str_contains(file_get_contents($directory.'/Dockerfile'), 'nexia-cloud-os/sdk-laravel:^1.0'));
+    $new = ['make:app', 'NextApp', '--vendor=acme', '--family=other', '--directory=next-app'];
+    $run([...$new, '--sdk=3'], false);
+    $manifest = Composer\InstalledVersions::getInstallPath('nexia-cloud-os/sdk-laravel').'/contract/retired-symbols.json';
+    if ((json_decode(file_get_contents($manifest), true, flags: JSON_THROW_ON_ERROR)['sdkMajor'] ?? null) !== 2) {
+        $run([...$new, '--sdk=2'], false);
+        assert(! file_exists($root.'/next-app'));
+    } else {
+        $run([...$new, '--sdk=2', '--dry-run']);
+        assert(! file_exists($root.'/next-app'));
+        $run($new);
+        $next = $root.'/next-app';
+        $read = static fn (string $file): array => json_decode(file_get_contents($next.'/'.$file), true, flags: JSON_THROW_ON_ERROR);
+        $php = $read('composer.json');
+        $appManifest = file_get_contents(glob($next.'/src/*AppManifest.php')[0]);
+        assert(! str_contains($appManifest, 'tenantFilamentResources'));
+        assert(str_contains($run(['make:resource', $next, 'Note', '--label-ko=메모', '--with-filament'], false), 'SDK 2 does not register Filament'));
+        assert(! is_dir($next.'/src/Filament'));
+        assert($php['require']['nexia-cloud-os/sdk-laravel'] === '^2.0');
+        assert(str_contains(file_get_contents($next.'/README.md'), '`^2.0`'));
+        assert(str_contains(file_get_contents($next.'/Dockerfile'), 'NEXIA_DEVTOOLS_VERSION=^2.0'));
+        assert(str_contains(file_get_contents($next.'/Dockerfile'), 'nexia-cloud-os/sdk-laravel:^2.0'));
+        assert(str_contains(file_get_contents($next.'/Dockerfile'), 'NEXIA_CLI_VERSION=2.0.0'));
+        $react = $read('package.json');
+        assert($react['peerDependencies']['@nexia/sdk'] === '^2.0' && $react['devDependencies']['@nexia/sdk'] === '^2.0');
+        $run(['validate', $next]);
+        assert($react['scripts']['typecheck'] === 'tsc --noEmit');
+        assert($read('tsconfig.json')['compilerOptions']['strict']);
+        assert(str_contains(file_get_contents($next.'/.github/workflows/ci.yml'), "run: npm run typecheck\n"));
+        foreach (['peerDependencies', 'devDependencies', 'dependencies', 'optionalDependencies'] as $section) {
+            $wrong = $react;
+            $wrong[$section]['@nexia/sdk'] = '^1.0';
+            file_put_contents($next.'/package.json', json_encode($wrong, JSON_THROW_ON_ERROR));
+            assert(str_contains($run(['validate', $next], false), '@nexia/sdk'));
+        }
+        unlink($next.'/package.json');
+        assert(str_contains($run(['validate', $next], false), '@nexia/sdk'));
+        file_put_contents($next.'/package.json', json_encode($react, JSON_THROW_ON_ERROR));
+        $conflict = $php;
+        $conflict['require-dev']['nexia-cloud-os/sdk-laravel'] = '^1.0';
+        file_put_contents($next.'/composer.json', json_encode($conflict, JSON_THROW_ON_ERROR));
+        assert(str_contains($run(['validate', $next], false), 'require-dev'));
+        file_put_contents($next.'/composer.json', json_encode($php, JSON_THROW_ON_ERROR));
+        file_put_contents($next.'/resources/js/OldImport.ts', "import type { InspectorAction } from '@nexia/sdk';");
+        assert(str_contains($run(['validate', $next], false), 'InspectorAction'));
+        unlink($next.'/resources/js/OldImport.ts');
+        $run([...$new, '--repository-files-only', '--sdk=1'], false);
+        unlink($next.'/package.json');
+        unlink($next.'/Dockerfile');
+        $run([...$new, '--repository-files-only']);
+        assert($read('package.json') === $react);
+        assert(str_contains(file_get_contents($next.'/Dockerfile'), 'NEXIA_CLI_VERSION=2.0.0'));
+        mkdir($next.'/integration');
+        file_put_contents($next.'/integration/OldDouble.php', '<?php use Nexia\Identity\Contracts\ActorDirectory;');
+        assert(str_contains($run(['validate', $next], false), 'integration/OldDouble.php'));
+        unlink($next.'/integration/OldDouble.php');
+        file_put_contents($next.'/src/OldCall.php', '<?php use Nexia\Identity\IdentityQueries;');
+        assert(str_contains($run(['validate', $next], false), 'IdentityQueries'));
+        file_put_contents($next.'/src/OldCall.php', '<?php use Nexia\Identity\Contracts\ActorDirectory; app(ActorDirectory::class)->requireByKey(1);');
+        assert(str_contains($run(['validate', $next], false), 'ActorDirectory'));
+        file_put_contents($next.'/src/OldCall.php', '<?php use Nexia\Laravel\Directory\Internal\PartySource;');
+        assert(str_contains($run(['validate', $next], false), 'internal host adapter'));
+        foreach (['^0.15', '^1.0', '^1 || ^2'] as $range) {
+            $php['require']['nexia-cloud-os/sdk-laravel'] = $range;
+            file_put_contents($next.'/composer.json', json_encode($php, JSON_THROW_ON_ERROR));
+            file_put_contents($next.'/package.json', json_encode($react, JSON_THROW_ON_ERROR));
+            $run(['validate', $next], false);
+            if ($range !== '^1 || ^2') {
+                $legacy = $react;
+                $legacy['peerDependencies']['@nexia/sdk'] = $legacy['devDependencies']['@nexia/sdk'] = $range;
+                file_put_contents($next.'/package.json', json_encode($legacy, JSON_THROW_ON_ERROR));
+                $run(['validate', $next]);
+            }
+        }
+        $php['require']['nexia-cloud-os/sdk-laravel'] = '^0.15';
+        file_put_contents($next.'/composer.json', json_encode($php, JSON_THROW_ON_ERROR));
+        unlink($next.'/package.json');
+        $run([...$new, '--repository-files-only'], false);
+        assert(! file_exists($next.'/package.json') && $read('composer.json') === $php);
+    }
     $defaultDashboard = file_get_contents($directory.'/src/Contribution/LeaveManagerDefaultDashboard.php');
     assert(str_contains($defaultDashboard, 'implements DashboardDefaultContribution'));
     assert(str_contains($defaultDashboard, 'return [];'));
@@ -55,14 +136,14 @@ try {
     assert(str_contains($instructions, '# leave App'));
     assert(str_contains($instructions, 'docs/README.md'));
     foreach ([$instructions, file_get_contents($directory.'/README.md')] as $guide) {
-        assert(str_contains($guide, 'SDK versions 1.0 and later'));
+        assert(str_contains($guide, 'Keep the SDK versions pinned by existing Apps'));
         assert(str_contains($guide, 'https://developers.nexia.to/docs/app-sdk-overview'));
     }
     assert(str_contains($instructions, 'queryBatch($queries)->get()'));
     assert(str_contains($instructions, 'For new cross-App, Party, user and person-profile reads'));
     assert(str_contains($instructions, '`ResourceReferenceQueries` for cross-App'));
     assert(str_contains($instructions, '`Nexia\Laravel\Directory\Party` and `User`'));
-    assert(str_contains($instructions, '`PersonProfileDirectory`'));
+    assert(str_contains($instructions, 'Party::profiles'));
     assert(str_contains($instructions, 'Legacy'));
     assert(str_contains($instructions, 'status`, `data`, `page`, and'));
     assert(str_contains($instructions, 'https://developers.nexia.to/docs/building-apps-localize-an-app'));
@@ -146,7 +227,7 @@ try {
     $run(['make:page', 'acme/leave', 'LeaveCalendar', '--label-ko=휴가 달력'], false);
     assert(file_get_contents($directory.'/src/Http/Controllers/LeaveCalendarController.php') === $pageBefore);
     $manifest = file_get_contents($directory.'/src/LeaveManagerAppManifest.php');
-    $run(['make:app', 'LeaveManager', '--vendor=acme', '--family=people', '--key=leave'], false);
+    $run(['make:app', 'LeaveManager', '--sdk=1', '--vendor=acme', '--family=people', '--key=leave'], false);
     assert(file_get_contents($directory.'/src/LeaveManagerAppManifest.php') === $manifest);
     $run(['make:resource', 'acme/leave', 'Class', '--label-ko=종류'], false);
     assert(! file_exists($directory.'/src/Models/Class.php'));
@@ -191,6 +272,9 @@ try {
     $resourceContract = file_get_contents($directory.'/resources/js/resources/work-entries/work-entry-resource-contract.ts');
     assert(str_contains($resourceContract, '): WorkTabRef<WorkEntryRecord>'));
     assert(! str_contains($resourceContract, '): ResourceRef<'));
+    assert(str_contains($resourceContract, "Pick<WorkEntryRecord, 'public_id'>"));
+    assert(str_contains($resourceContract, 'return workEntry.public_id;'));
+    assert(! str_contains($resourceContract, "\n    id: string;"));
     $module = file_get_contents($directory.'/src/Contribution/Resources/WorkEntryModule.php');
     require $directory.'/src/Contribution/Resources/WorkEntryModule.php';
     $schema = WorkEntryModule::resourceModuleDefinition()->descriptor->fieldSchema;
@@ -247,8 +331,55 @@ try {
     };
     // Regeneration must preserve business code, registrations and persistence history.
     $controllerPath = $directory.'/src/Http/Controllers/RequestController.php';
+    assert(! str_contains(file_get_contents($controllerPath), 'OrganizationDirectory'));
+    assert(str_contains(file_get_contents($controllerPath), '$record->legalEntity'));
+    assert(str_contains(file_get_contents($controllerPath), 'array_keys($owners)'));
     (new Process([PHP_BINARY, '-l', $controllerPath]))->mustRun();
     assert(str_contains(file_get_contents($controllerPath), 'function show(HttpRequest $httpRequest, string $request)'));
+    // One collection decision per endpoint. Every row must restore the caller's exact scope.
+    assert(substr_count(file_get_contents($controllerPath), '->forCollection(') === 2);
+    require $directory.'/src/Models/Request.php';
+    require $controllerPath;
+    $http = Illuminate\Http\Request::create('/');
+    $http->setUserResolver(static fn () => new Illuminate\Auth\GenericUser(['id' => 1]));
+    $owner = new class implements Nexia\Organization\Contracts\LegalEntity {
+        public function key(): int { return 7; }
+        public function publicId(): string { return '00000000-0000-4000-8000-000000000007'; }
+        public function displayLabel(): string { return 'Seven'; }
+        public function code(): string { return 'SEVEN'; }
+        public function partyPublicId(): ?string { return null; }
+        public function isActiveOrganization(): bool { return true; }
+    };
+    $record = (new ReflectionClass(Nexia\Apps\Acme\LeaveManager\Models\Request::class))->newInstanceWithoutConstructor();
+    $record->setRawAttributes(['legal_entity_id' => 7]);
+    $decisions = new class($http) implements Nexia\Laravel\Access\Contracts\ResourceActionDecisions {
+        public bool $fail = false;
+        public function __construct(private Illuminate\Http\Request $http) {}
+        public function forCollection(Illuminate\Contracts\Auth\Authenticatable $user, string $modelClass): array { throw new LogicException; }
+        public function forRecord(Illuminate\Contracts\Auth\Authenticatable $user, Illuminate\Database\Eloquent\Model $record): array {
+            assert($this->http->attributes->get('legal_entity_id') === 7);
+            assert($this->http->attributes->get('organization_target_legal_entity')->key() === 7);
+            $this->http->attributes->set('observed', true);
+            if ($this->fail) throw new RuntimeException('policy failed');
+            return ['view' => true, 'update' => false, 'delete' => false, 'restore' => false];
+        }
+    };
+    $controller = new Nexia\Apps\Acme\LeaveManager\Http\Controllers\RequestController;
+    $render = new ReflectionMethod($controller, 'serialize');
+    assert($render->invoke($controller, $http, $record, $decisions, [7 => $owner])['legal_entity_label'] === 'Seven');
+    assert($http->attributes->all() === ['observed' => true]);
+    $http->attributes->replace(['legal_entity_id' => 9, 'organization_target_legal_entity' => null]);
+    $decisions->fail = true;
+    try {
+        $render->invoke($controller, $http, $record, $decisions, [7 => $owner]);
+        throw new LogicException('policy exception was lost');
+    } catch (RuntimeException $exception) {
+        assert($exception->getMessage() === 'policy failed');
+    }
+    assert($http->attributes->get('legal_entity_id') === 9);
+    assert($http->attributes->has('organization_target_legal_entity'));
+    assert($http->attributes->get('organization_target_legal_entity') === null);
+    assert($http->attributes->get('observed') === true);
     file_put_contents($controllerPath, file_get_contents($controllerPath)."\n// App-owned customization.\n");
     $before = $snapshot($directory);
     $run(['make:resource', 'acme/leave', 'Request', '--label-ko=휴가 신청']);
@@ -354,7 +485,7 @@ try {
     assert(str_contains($descriptor, "supportedSubjectResourceKeys: ['people.employment_contract']"));
     assert(str_contains($descriptor, 'SignatureDataClassification::Confidential'));
     assert(str_contains($descriptor, "stableSortKey: 'stable_order'"));
-    foreach (['private const MIN_ITEMS = 0;', 'private const MAX_ITEMS = 12;', 'private const LOOKUP_TIMEOUT_SECONDS = 5;', 'Reauthorize the exact actor', 'tenant and Legal Entity ownership', 'tests/Feature/Signature/', 'return self::unavailable(SignatureDocumentDataDiagnosticCode::Forbidden);'] as $required) {
+    foreach (['private const MIN_ITEMS = 0;', 'private const MAX_ITEMS = 12;', 'private const LOOKUP_TIMEOUT_SECONDS = 5;', 'Reauthorize the exact actor', 'tenant and Legal Entity ownership', 'tests/Feature/Signature/', 'return self::unavailable(DocumentDataDiagnosticCode::Forbidden);'] as $required) {
         assert(str_contains($provider, $required));
     }
     foreach (['App\\', 'getFillable', 'getCasts', 'getColumnListing', 'getSchemaBuilder', 'Illuminate\\Database'] as $forbidden) {

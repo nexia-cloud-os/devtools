@@ -4,6 +4,7 @@
     "engines": { "node": ">=22.12.0", "npm": "^11.6.2" },
     "scripts": {
         "build": "vite build",
+        "typecheck": "tsc --noEmit",
         "test": "vitest run"
     },
     "type": "module",
@@ -12,16 +13,18 @@
         "#lang/*": "./resources/lang/*"
     },
     "peerDependencies": {
-        "@nexia/sdk": "^1.0",
+        "@nexia/sdk": "{{ sdkConstraint }}",
         "@tanstack/react-query": "^5.99.0",
         "react": "^19.1.0",
         "react-i18next": "^17.0.2",
         "react-router-dom": "^7.5.0"
     },
     "devDependencies": {
-        "@nexia/sdk": "^1.0",
+        "@nexia/sdk": "{{ sdkConstraint }}",
         "@testing-library/react": "^16.3.2",
         "@testing-library/jest-dom": "^7.0.1",
+        "@types/react": "^19.1.0",
+        "typescript": "^5.8.3",
         "jsdom": "^26.1.0",
         "vite": "^7.0.7",
         "vitest": "^4.1.4"

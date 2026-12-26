@@ -7,12 +7,12 @@ namespace Nexia\Devtools\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 use Nexia\AppRuntime\AppPackageMetadataReader;
-use Nexia\ResourceReference\ResourceRef;
-use Nexia\Signature\SignatureDocumentDataCardinality;
-use Nexia\Signature\SignatureDocumentDataLimits;
-use Nexia\Signature\SignatureDocumentDataLookupMode;
 use Nexia\Devtools\Commands\Concerns\InteractsWithPackageApps;
 use Nexia\Devtools\Commands\Concerns\InteractsWithScaffoldWizard;
+use Nexia\DocumentData\DocumentDataCardinality;
+use Nexia\DocumentData\DocumentDataLimits;
+use Nexia\DocumentData\DocumentDataLookupMode;
+use Nexia\ResourceReference\ResourceRef;
 use RuntimeException;
 
 /**
@@ -120,11 +120,11 @@ final class MakePackageSignatureDocumentDataSource extends Command
         $subjectAnchor = trim((string) $this->option('subject-anchor'));
         $sourceRefAnchor = trim((string) $this->option('source-ref-anchor'));
         $needsSourceRefAnchor = in_array($lookupMode, [
-            SignatureDocumentDataLookupMode::DerivedRef->value,
-            SignatureDocumentDataLookupMode::ExplicitSourceRef->value,
+            DocumentDataLookupMode::DerivedRef->value,
+            DocumentDataLookupMode::ExplicitSourceRef->value,
         ], true);
         $stableSortKey = trim((string) $this->option('stable-sort-key'));
-        if ($cardinality === SignatureDocumentDataCardinality::Many->value && $stableSortKey === '') {
+        if ($cardinality === DocumentDataCardinality::Many->value && $stableSortKey === '') {
             $stableSortKey = 'stable_order';
         }
         $sourceVersion = $this->positiveIntegerOption('source-version');
@@ -134,8 +134,8 @@ final class MakePackageSignatureDocumentDataSource extends Command
         if (! $this->validResourceKey($appKey, $sourceKey)
             || ! $this->validResourceKey($this->resourceKeyOwner($subjectResourceKey), $subjectResourceKey)
             || ! $this->validResourceKey($appKey, $sourceResourceKey)
-            || ! in_array($cardinality, array_column(SignatureDocumentDataCardinality::cases(), 'value'), true)
-            || ! in_array($lookupMode, array_column(SignatureDocumentDataLookupMode::cases(), 'value'), true)
+            || ! in_array($cardinality, array_column(DocumentDataCardinality::cases(), 'value'), true)
+            || ! in_array($lookupMode, array_column(DocumentDataLookupMode::cases(), 'value'), true)
             || ! in_array($fieldType, ['string', 'text', 'date', 'datetime', 'boolean', 'integer', 'decimal', 'money', 'resource_ref'], true)
             || ! in_array($fieldClassification, ['public', 'internal', 'confidential', 'restricted'], true)
             || ! $this->formatterMatchesType($fieldType, $fieldFormatter)
@@ -145,29 +145,29 @@ final class MakePackageSignatureDocumentDataSource extends Command
             || $sourceVersion === null
             || $minItems === null
             || $maxItems === null
-            || $maxItems > SignatureDocumentDataLimits::MAX_LIST_ITEMS
+            || $maxItems > DocumentDataLimits::MAX_LIST_ITEMS
             || $minItems > $maxItems) {
             $this->error('Source identity, field shape, anchors, cardinality, lookup bounds, or item bounds are invalid. Use canonical keys and 0 <= min-items <= max-items <= 50.');
 
             return self::FAILURE;
         }
-        if ($cardinality === SignatureDocumentDataCardinality::One->value && ($minItems > 1 || $maxItems > 1)) {
+        if ($cardinality === DocumentDataCardinality::One->value && ($minItems > 1 || $maxItems > 1)) {
             $this->error('One-cardinality sources require 0 <= min-items <= max-items <= 1.');
 
             return self::FAILURE;
         }
-        if ($cardinality === SignatureDocumentDataCardinality::Many->value
+        if ($cardinality === DocumentDataCardinality::Many->value
             && ! preg_match('/\A[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*\z/D', $stableSortKey)) {
             $this->error('Many-cardinality sources require a canonical --stable-sort-key.');
 
             return self::FAILURE;
         }
-        if ($cardinality === SignatureDocumentDataCardinality::One->value && $stableSortKey !== '') {
+        if ($cardinality === DocumentDataCardinality::One->value && $stableSortKey !== '') {
             $this->error('One-cardinality sources must use an empty --stable-sort-key.');
 
             return self::FAILURE;
         }
-        if ($cardinality === SignatureDocumentDataCardinality::Many->value && $fieldKey === $stableSortKey) {
+        if ($cardinality === DocumentDataCardinality::Many->value && $fieldKey === $stableSortKey) {
             $this->error('Many-cardinality sources require --field-key and --stable-sort-key to be different explicit fields.');
 
             return self::FAILURE;
@@ -184,7 +184,7 @@ final class MakePackageSignatureDocumentDataSource extends Command
 
         $providerClass = "{$sourceName}SignatureDocumentDataSourceProvider";
         $contributionClass = "{$sourceName}SignatureDocumentDataSource";
-        $hasStableOrder = $cardinality === SignatureDocumentDataCardinality::Many->value;
+        $hasStableOrder = $cardinality === DocumentDataCardinality::Many->value;
         $replacements = [
             '{{ packageNamespace }}' => $packageNamespace,
             '{{ appKey }}' => $appKey,
@@ -349,7 +349,7 @@ final class MakePackageSignatureDocumentDataSource extends Command
 
     private function manyDescriptorField(string $appKey, string $sourceSlug, string $stableSortKey): string
     {
-        return "\n                    new SignatureDocumentDataFieldDescriptor(\n                        key: '{$stableSortKey}',\n                        type: SignatureDocumentDataFieldType::Integer,\n                        required: true,\n                        classification: SignatureDataClassification::Internal,\n                        formatters: [SignatureDocumentDataFormatter::Integer],\n                        labelKey: '{$appKey}.signature_document_data.fields.{$sourceSlug}_{$stableSortKey}',\n                    ),";
+        return "\n                    new DocumentDataFieldDescriptor(\n                        key: '{$stableSortKey}',\n                        type: DocumentDataFieldType::Integer,\n                        required: true,\n                        classification: SignatureDataClassification::Internal,\n                        formatters: [DocumentDataFormatter::Integer],\n                        labelKey: '{$appKey}.signature_document_data.fields.{$sourceSlug}_{$stableSortKey}',\n                    ),";
     }
 
     /**

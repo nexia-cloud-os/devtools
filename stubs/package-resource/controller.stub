@@ -14,7 +14,6 @@ use Nexia\Laravel\Http\Controllers\Controller;
 use Nexia\ResourceTransfer\Contracts\ResourceTransferDefinition;
 use Nexia\ResourceTransfer\ResourceTransfers;
 use Nexia\Organization\Contracts\LegalEntity;
-use Nexia\Organization\Contracts\OrganizationDirectory;
 use Nexia\Organization\OrganizationTargetQuery;
 use {{ packageNamespace }}\Models\{{ ResourceName }};
 use Illuminate\Http\JsonResponse;
@@ -51,6 +50,7 @@ class {{ ResourceName }}Controller extends Controller
     {
         $listQuery = $this->resourceListQuery($request, new {{ ResourceName }}, default: 25, maximum: 100);
 
+        $owners = [];
         if ({{ legalEntityOwned }}) {
             $targetQuery = OrganizationTargetQueryRequest::from($request);
             abort_if($targetQuery->operatingUnitPublicIds !== null, 422);
@@ -70,10 +70,13 @@ class {{ ResourceName }}Controller extends Controller
                 sort($resolved, SORT_STRING);
                 abort_unless($resolved === $targetQuery->legalEntityPublicIds, 403);
             }
+            foreach ($targets as $target) {
+                $owners[(int) $target->legalEntity->key()] = $target->legalEntity;
+            }
             $query = app(ResourceAuthorization::class)->scopeVisibleForLegalEntities(
                 {{ ResourceName }}::query(),
                 '{{ appKey }}.{{ resourceLower }}',
-                array_map(static fn ($target): int => (int) $target->legalEntity->key(), $targets),
+                array_keys($owners),
             );
         } else {
             $this->authorize('viewAny', {{ ResourceName }}::class);
@@ -94,7 +97,7 @@ class {{ ResourceName }}Controller extends Controller
 
         return response()->json([
             'data' => collect($paginated->items())
-                ->map(fn ({{ ResourceName }} $record): array => $this->serialize($request, $record, $actionDecisions))
+                ->map(fn ({{ ResourceName }} $record): array => $this->serialize($request, $record, $actionDecisions, $owners))
                 ->all(),
             'meta' => [
                 'current_page' => $paginated->currentPage(),
@@ -102,12 +105,9 @@ class {{ ResourceName }}Controller extends Controller
                 'per_page' => $paginated->perPage(),
                 'total' => $paginated->total(),
                 'list_schema' => (new {{ ResourceName }})->listSchema(),
-                'actions' => [
-                    ...$actionDecisions->forCollection($request->user(), {{ ResourceName }}::class),
-                    'create' => {{ legalEntityOwned }}
-                        ? $this->hasTarget($request, '{{ appKey }}.{{ resourceLower }}.create')
-                        : $actionDecisions->forCollection($request->user(), {{ ResourceName }}::class)['create'],
-                ],
+                'actions' => {{ legalEntityOwned }}
+                    ? ['create' => $this->hasTarget($request, '{{ appKey }}.{{ resourceLower }}.create')]
+                    : $actionDecisions->forCollection($request->user(), {{ ResourceName }}::class),
                 'resource_transfer' => $transfer instanceof ResourceTransferDefinition
                     ? $this->resourceTransferMeta($request, $transfer)
                     : null,
@@ -246,7 +246,7 @@ class {{ ResourceName }}Controller extends Controller
         $record = {{ ResourceName }}::query()->where('public_id', ${{ resourceLower }})->firstOrFail();
         if ({{ legalEntityOwned }}) {
             $this->assertRecordTargetInput($request);
-            $legalEntity = app(OrganizationDirectory::class)->findLegalEntityByKey((int) $record->legal_entity_id);
+            $legalEntity = $record->legalEntity;
             abort_unless($legalEntity instanceof LegalEntity, 404);
             $legacyLegalEntity = $request->route('legalEntity');
             abort_unless(
@@ -353,20 +353,30 @@ class {{ ResourceName }}Controller extends Controller
         Request $request,
         {{ ResourceName }} $record,
         ResourceActionDecisions $actionDecisions,
+        ?array $owners = null,
     ): array {
-        $payload = $record->toArray();
-        if ({{ legalEntityOwned }}) {
-            $legalEntity = app(OrganizationDirectory::class)
-                ->findLegalEntityByKey((int) $record->legal_entity_id);
-            abort_unless($legalEntity instanceof LegalEntity, 404);
-            $this->applyTarget($request, $legalEntity);
-            $payload['legal_entity_public_id'] = (string) $legalEntity->publicId();
-            $payload['legal_entity_label'] = $legalEntity->displayLabel();
+        if (! {{ legalEntityOwned }}) {
+            return [...$record->toArray(), 'actions' => $actionDecisions->forRecord($request->user(), $record)];
         }
 
-        return [
-            ...$payload,
-            'actions' => $actionDecisions->forRecord($request->user(), $record),
-        ];
+        $legalEntity = $owners === null ? $record->legalEntity : ($owners[(int) $record->legal_entity_id] ?? null);
+        abort_unless($legalEntity instanceof LegalEntity, 404);
+
+        // A row's policy context must not leak to the next row or collection metadata.
+        $attributes = $request->attributes;
+        $previous = array_intersect_key($attributes->all(), ['legal_entity_id' => true, 'organization_target_legal_entity' => true]);
+        $this->applyTarget($request, $legalEntity);
+        try {
+            return [
+                ...$record->toArray(),
+                'legal_entity_public_id' => (string) $legalEntity->publicId(),
+                'legal_entity_label' => $legalEntity->displayLabel(),
+                'actions' => $actionDecisions->forRecord($request->user(), $record),
+            ];
+        } finally {
+            $attributes->remove('legal_entity_id');
+            $attributes->remove('organization_target_legal_entity');
+            $attributes->add($previous);
+        }
     }
 }

@@ -1,9 +1,13 @@
 # {{ appTitle }}
 
-Nexia will soon support only Laravel and React SDK versions 1.0 and later.
-The exact end date for 0.x support will be announced separately.
-Check Core and runtime compatibility before switching. See the
+Keep the SDK versions pinned by existing Apps, including 0.x, until their
+target hosts support the replacement. Check both
+Laravel and React requirements before switching. See the
 [SDK migration guide](https://developers.nexia.to/docs/app-sdk-overview).
+
+This scaffold requests `{{ sdkConstraint }}` for Laravel and both React SDK entries.
+Run `nexia check`, `npm run typecheck` and `npm run build` against matching packages
+before using a sandbox. Preserve the authorized scope for directory reads.
 
 App key: `{{ appKey }}`. Composer package: `{{ packageComposerName }}`.
 PHP namespace: `{{ packageNamespace }}`; PSR-4 source: `src/`.

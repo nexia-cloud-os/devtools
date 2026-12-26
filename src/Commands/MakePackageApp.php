@@ -12,6 +12,8 @@ use Nexia\AppRuntime\AppPackageMetadataReader;
 use Nexia\Devtools\Commands\Concerns\InteractsWithPackageApps;
 use Nexia\Devtools\Commands\Concerns\ScaffoldsResource;
 use Nexia\Devtools\Commands\Concerns\WritesFlatTranslationCatalogs;
+use Nexia\Devtools\Validation\AppSdkGeneration;
+use RuntimeException;
 use Throwable;
 
 class MakePackageApp extends Command
@@ -33,6 +35,7 @@ class MakePackageApp extends Command
         {--sort=500 : App order inside its App Family and overview navigation order}
         {--description= : English catalog description; defaults to a generated sentence}
         {--readiness=available : Catalog readiness state (available, beta, or preview)}
+        {--sdk= : SDK generation for a new App (1 or 2, default 2)}
         {--repository-files-only : For an existing App, create only standalone repository support files}
         {--dry-run : Show what files would be created without writing them}';
 
@@ -58,10 +61,17 @@ class MakePackageApp extends Command
             return self::FAILURE;
         }
 
+        $sdk = $this->option('sdk');
+        if ($sdk !== null && (! in_array($sdk, ['1', '2'], true) || $this->option('repository-files-only'))) {
+            $this->error('Use --sdk=1 or --sdk=2 only when creating a new App.');
+
+            return self::FAILURE;
+        }
         if ((bool) $this->option('repository-files-only')) {
             return $this->scaffoldRepositoryFiles($defaultAppTitle);
         }
 
+        $sdk ??= '2';
         $appFamily = $this->scaffoldRequiredOption(
             'family',
             'App family (lower kebab-case)',
@@ -161,6 +171,9 @@ class MakePackageApp extends Command
         );
 
         try {
+            if ($sdk === '2') {
+                AppSdkGeneration::retiredSymbolChecker();
+            }
             $definition = new AppDefinition(
                 manifestClass: $manifestClass,
                 appFamily: $appFamily,
@@ -174,7 +187,7 @@ class MakePackageApp extends Command
                 launcherOrder: $appSort,
                 overviewNavigationId: $appKey,
             );
-        } catch (InvalidArgumentException $exception) {
+        } catch (InvalidArgumentException|RuntimeException $exception) {
             $this->error($exception->getMessage());
 
             return self::FAILURE;
@@ -189,6 +202,18 @@ class MakePackageApp extends Command
         $appPrefix = Str::studly($definition->appKey);
 
         $replacements = [
+            '{{ typecheckCommand }}' => 'npm run typecheck',
+            '{{ sdkConstraint }}' => '^'.$sdk.'.0',
+            '{{ legacyFilamentHook }}' => $sdk === '2' ? '' : <<<'PHP'
+    public function tenantFilamentResources(): array
+    {
+        return [
+            // nexia:make-package-resource:tenant-filament-resources:end
+        ];
+    }
+
+
+PHP,
             '{{ vendorComposer }}' => $vendorComposer,
             '{{ vendorNamespace }}' => $vendorNamespace,
             '{{ packageComposerName }}' => $packageComposerName,
@@ -217,6 +242,7 @@ class MakePackageApp extends Command
             "{$stubDir}/composer.stub" => "{$packageDir}/composer.json",
             "{$stubDir}/gitkeep.stub" => "{$packageDir}/database/migrations/tenant/.gitkeep",
             "{$stubDir}/package-json.stub" => "{$packageDir}/package.json",
+            "{$stubDir}/tsconfig.stub" => "{$packageDir}/tsconfig.json",
             "{$stubDir}/vite-config.stub" => "{$packageDir}/vite.config.mjs",
             "{$stubDir}/dockerfile.stub" => "{$packageDir}/Dockerfile",
             "{$stubDir}/compose.stub" => "{$packageDir}/compose.yaml",
@@ -250,6 +276,7 @@ class MakePackageApp extends Command
 
         $this->info("Scaffolding package app: {$appTitle}");
         $this->line("  package:   {$packageComposerName}");
+        $this->line('  SDK:       '.$replacements['{{ sdkConstraint }}']);
         $this->line("  namespace: {$packageNamespace}");
         $this->line("  family:    {$appFamily}");
         $this->line("  app key:   {$appKey}");
@@ -348,6 +375,13 @@ class MakePackageApp extends Command
                 true,
                 flags: JSON_THROW_ON_ERROR,
             );
+            $generation = AppSdkGeneration::declared($composer);
+            if (file_exists($packageDir.'/package.json') || is_link($packageDir.'/package.json')) {
+                AppSdkGeneration::checkPackage($packageDir, $composer, $generation);
+            }
+            if ($generation === 2) {
+                AppSdkGeneration::retiredSymbolChecker();
+            }
         } catch (Throwable $exception) {
             $this->error("Could not read package metadata: {$exception->getMessage()}");
 
@@ -363,15 +397,23 @@ class MakePackageApp extends Command
             return self::FAILURE;
         }
 
+        if (! $generation && ! is_file("{$packageDir}/package.json")) {
+            $this->error('Provide the existing React SDK requirement in package.json before adding repository files to a legacy App.');
+
+            return self::FAILURE;
+        }
         [$composerVendor, $composerPackage] = explode('/', $packageComposerName, 2);
         $replacements = [
             '{{ appKey }}' => $appKey,
+            '{{ typecheckCommand }}' => $generation === 2 ? 'npm run typecheck' : 'npm run typecheck --if-present',
+            '{{ sdkConstraint }}' => '^'.($generation ?: 1).'.0',
             '{{ packageComposerName }}' => $packageComposerName,
             '{{ packageNpmName }}' => "@{$composerVendor}/{$composerPackage}",
         ];
         $stubDir = dirname(__DIR__, 2).'/stubs/package-app';
         $files = [
             "{$stubDir}/package-json.stub" => "{$packageDir}/package.json",
+            "{$stubDir}/tsconfig.stub" => "{$packageDir}/tsconfig.json",
             "{$stubDir}/vite-config.stub" => "{$packageDir}/vite.config.mjs",
             "{$stubDir}/vitest-config.stub" => "{$packageDir}/vitest.config.mjs",
             "{$stubDir}/frontend-setup.stub" => "{$packageDir}/tests/frontend/setup.ts",
